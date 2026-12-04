@@ -812,7 +812,7 @@
       <!-- SR900 Telemetry, Fan/Heat Schedule & Calculators -->
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
 
-        <!-- Left 7 Cols: Fan (1-9) & Power/Heat (1-9) Step Table + Roast-Tech Notes -->
+        <!-- Left 7 Cols: Fan (1-9) & Power/Heat (1-9) Step Table + Roasting Notes -->
         <div class="lg:col-span-7 space-y-6">
           <div class="bg-white dark:bg-espresso-900 rounded-2xl p-5 sm:p-6 border border-parchment-200 dark:border-espresso-800 shadow-sm space-y-4">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -860,11 +860,11 @@
               </table>
             </div>
 
-            <!-- Roast-Tech Reference Notes -->
+            <!-- Roasting reference notes -->
             <div class="p-3.5 rounded-xl bg-parchment-100/70 dark:bg-espresso-850 border-l-4 border-crema-500 text-xs sm:text-sm space-y-1">
               <div class="font-semibold flex items-center gap-1.5">
                 <i data-lucide="cpu" class="w-4 h-4 text-crema-500"></i>
-                <span>SR900 Roast-Tech & Chaff Collector Notes</span>
+                <span>SR900 Roasting & Chaff Collector Notes</span>
               </div>
               <p id="sr900-tech-notes" class="text-espresso-800/90 dark:text-parchment-200/85 leading-relaxed">
                 Keep Fan at 9 for the first 2:00 until beans lose initial moisture and expand. Never drop Fan below 5 at Power 8+ to avoid scorching tip chaff.
@@ -1205,13 +1205,13 @@
     </div>
   </div>
 
-  <!-- Roast-Tech SR900 Export Modal -->
+  <!-- SR900 roast log export modal (BrewLab's own CSV layout) -->
   <div id="roasttech-modal" role="dialog" aria-modal="true" aria-label="Export SR900 roast log" onclick="if (event.target === this) closeRoastTechModal()" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4">
     <div class="sheet w-full max-w-lg rounded-2xl bg-white dark:bg-espresso-900 border border-parchment-200 dark:border-espresso-800 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain">
       <div class="flex items-start justify-between gap-3">
         <div>
           <h3 class="font-serif text-lg font-bold">Export SR900 Roast Log</h3>
-          <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80">Fan/Power schedule plus this batch's weight loss & DTR, as a CSV for spreadsheets or roast logging apps</p>
+          <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80">Fan/Power schedule plus this batch's weight loss & DTR, as a CSV in BrewLab's own layout for spreadsheets and your records</p>
         </div>
         <button onclick="closeRoastTechModal()" aria-label="Close" class="shrink-0 -mr-2 -mt-1 p-2.5 rounded-xl hover:bg-parchment-100 dark:hover:bg-espresso-800">
           <i data-lucide="x" class="w-4 h-4"></i>
@@ -1222,7 +1222,7 @@
       <div class="flex flex-wrap gap-2.5 sheet-actions -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 bg-white dark:bg-espresso-900 border-t border-parchment-100 dark:border-espresso-800">
         <button onclick="downloadRoastTechCSV()" class="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-crema-500 hover:bg-crema-600 text-white font-semibold text-xs sm:text-sm shadow-sm transition-colors">
           <i data-lucide="download" class="w-4 h-4"></i>
-          <span>Download Roast-Tech .CSV</span>
+          <span>Download roast log (CSV)</span>
         </button>
         <button onclick="copyRoastTechCSV()" class="inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-4 rounded-xl bg-parchment-100 dark:bg-espresso-800 hover:bg-parchment-200 dark:hover:bg-espresso-700 font-semibold text-xs sm:text-sm transition-colors">
           <i data-lucide="copy" class="w-4 h-4"></i>
