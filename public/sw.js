@@ -113,7 +113,8 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(networkFirst(request, PAGE, PAGE_TIMEOUT_MS));
     return;
   }
-  if (path.startsWith('fonts/') || path.startsWith('icons/') || path === 'manifest.webmanifest') {
+  // The screenshot reader (vendor/) is large, so it's saved the first time it's used
+  if (path.startsWith('fonts/') || path.startsWith('icons/') || path.startsWith('vendor/') || path === 'manifest.webmanifest') {
     event.respondWith(cacheFirst(request));
   }
 });

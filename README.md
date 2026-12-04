@@ -161,6 +161,9 @@ company, or by any person named in it. Product names (such as SR900, SR800 and t
 say what BrewLab works with. Recipes are credited to the people who published them and are described in
 BrewLab's own words; please use the original sources for the full method.
 
+Screenshot import uses [Tesseract.js](https://github.com/naptha/tesseract.js) and the Tesseract English model
+(Apache License 2.0), bundled in `public/vendor/` and run entirely on your device.
+
 ## License
 
 [MIT](LICENSE), copyright Jessie Cains. You're welcome to reuse and adapt BrewLab; the licence asks that you keep the
