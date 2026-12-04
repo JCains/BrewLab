@@ -66,8 +66,13 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 
 **Home roasting (fluid bed roaster: SR900, SR800)**
 
-- **Roast companion:** Fan/Power profiles with a live roast clock, first-crack and DTR tracking, and
-  weight-loss calculation. You can add your own profiles.
+- **Roast companion:** Fan/Power profiles, first-crack and DTR tracking, and weight-loss calculation.
+  Import a profile from the roaster's app as a CSV file or a screenshot (read on your device), and
+  download any profile back for the roaster's app.
+- **Roast level:** names the level (City to French) from drop temperature and weight loss.
+- **Profile coach:** pick a logged roast and the level you're aiming for; it suggests a v2 minute by
+  minute, with the reasons.
+- **Brew this batch:** suggests water temperature, ratio, grind and agitation for the batch's roast level.
 - **Profile versions:** copy any profile as "v2", change one thing, and compare.
 - **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
 - **Green coffee stock:** each roast takes its charge out of the green coffee it used; with a price, BrewLab
