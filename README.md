@@ -1,1 +1,127 @@
 # BrewLab
+
+A free, open-source pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal.
+
+BrewLab is a single web page with no server, no account and no tracking. Everything you save stays in your own
+browser, and once it's opened it works with no internet connection. You can install it to your phone's home screen
+like an app.
+
+## Features
+
+**Brewing**
+
+- **Quick setup:** four questions on first open (grinder, dripper, cup size, whether you roast) set sensible
+  defaults. Run it again from **Settings**.
+- **Pour-over calculator:** pick your bean's origin and roast level to get matching community recipes, then set
+  your dose and ratio to get exact bloom and pour targets. You can also add your own recipes.
+- **Live brew timer:** chimes, vibration and full-screen alerts at each pour. Every pour is paced at your pour speed
+  (7 g/s by default, changeable in **Settings → Preferences → Pour speed**). While you pour it counts down and
+  shows what the scale should read, and buzzes when the pour's time is up. If a pour needs more time than the
+  recipe allows, the later pours move back.
+- **Hands-free view:** a big, high-contrast timer. Turn your phone sideways while brewing to open it, and switch
+  on spoken pour prompts in Settings.
+- **Picks up where you left off:** your last recipe, dose, ratio and linked bean come back when you reopen
+  the app. If you close it mid-brew, the timer keeps counting.
+
+**Dialling in each bean**
+
+- **Taste and flavour tags:** mark each brew sour, balanced or bitter, thin or heavy, and tag flavours.
+- **Next-time tips:** after each brew BrewLab suggests one change (grind finer or coarser on your grinder, or
+  a ratio change) and can apply it for you.
+- **Each bean remembers its best recipe:** pick a bean and its highest-rated brew loads, with its tip applied.
+- **Bean page:** stock left, ready-to-brew date, go-to recipe, taste and tag tallies, cost per cup and a
+  dial-in chart for that bean.
+- **Dial-in chart:** rating against grind setting or rest day, with a table view.
+- **Bean inventory:** bags you buy (with price and a photo) and batches you roast. Each brew takes its dose out,
+  and you get a reminder when a bean has rested enough to brew.
+
+**Home roasting (Fresh Roast SR900)**
+
+- **Roast companion:** Fan/Power profiles with a live roast clock, first-crack and DTR tracking, and
+  weight-loss calculation. You can add your own profiles.
+- **Profile versions:** copy any profile as "v2", change one thing, and compare.
+- **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
+- **Green coffee stock:** each roast takes its charge out of the green coffee it used; with a price, BrewLab
+  works out the cost per cup.
+- **Simple mode:** if you don't roast, hide the roaster entirely (**Settings**).
+
+**Journal and sharing**
+
+- **Journal:** search, filters, insights, CSV export, and undo after deleting. Try it with example data first.
+- **Share a brew:** send a link that opens the brew (and your custom recipe) in someone else's BrewLab, with the
+  grind converted to their grinder, or share an image card.
+- **Backup & restore:** save everything to one file, or straight to Files, iCloud or Drive from a phone.
+  BrewLab reminds you if you haven't backed up in 30 days.
+
+## Use it
+
+- **Hosted copy:** open the GitHub Pages link for this repository (see the repo's About section). On iPhone, tap
+  **Share → Add to Home Screen**. On Android or desktop Chrome, use **Install app**.
+- **One file, no website:** in the app, choose **Settings → Use offline → Download standalone file**. That gives
+  you `BrewLab.html`, which opens in any browser straight from your computer.
+
+## Run it on your own computer
+
+You need [Node.js](https://nodejs.org) 20 or newer.
+
+```bash
+git clone https://github.com/<your-username>/brewlab.git
+cd brewlab
+npm install
+npm start          # http://localhost:8080
+```
+
+There's no build step for everyday changes: edit `public/index.html` and refresh the page.
+
+## Host your own copy on GitHub Pages
+
+1. Fork this repository (or push it to a new repository of your own).
+2. In the repository, go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
+3. Push to `main`. The workflow in `.github/workflows/pages.yml` publishes the site to
+   `https://<your-username>.github.io/<repo-name>/`.
+
+All paths in the app are relative, so it works from a sub-folder like that, or from the root of your own domain.
+
+## Tip button
+
+The **Settings** screen has a Ko-fi tip button. It stays hidden until a link is set. To point it at your own
+page, edit one line near the `SUPPORT / TIP JAR` section of `public/index.html`:
+
+```js
+const TIP_URL = 'https://ko-fi.com/jcains';
+```
+
+Set it to `''` to remove the button.
+
+## Project layout
+
+| Path | Purpose |
+| --- | --- |
+| `public/index.html` | The whole app: markup, styles and logic. |
+| `public/sw.js` | Service worker that saves the app for offline use. |
+| `public/manifest.webmanifest`, `public/icons/` | Home-screen app name and icons. |
+| `public/fonts/` | Self-hosted fonts (SIL Open Font License). |
+| `scripts/serve.mjs` | `npm start`: a tiny local web server with no dependencies. |
+| `scripts/build-css.mjs` | `npm run css`: regenerates the Tailwind CSS inlined in `index.html`. |
+| `scripts/build-offline.mjs` | `npm run build`: makes the standalone file at `public/download/brewlab-offline.html`. |
+| `.github/workflows/pages.yml` | Builds and publishes the site to GitHub Pages. |
+
+### Styling
+
+The page's CSS is [Tailwind](https://tailwindcss.com) compiled ahead of time and pasted between the
+`TAILWIND:START` and `TAILWIND:END` markers in `index.html`, so the app needs no CSS download. If you use a Tailwind
+class the page didn't use before, run `npm run css` to regenerate it.
+
+## Your data
+
+Entries are stored in your browser's local storage on each device. They're never sent anywhere, except when you
+choose to share a brew: the link itself carries that brew's details. Use
+**Settings → Backup & restore** to move them between devices, or between the installed app and the standalone file.
+
+## Contributing
+
+Issues and pull requests are welcome. Please keep the app dependency-free at runtime and working offline.
+
+## License
+
+[MIT](LICENSE). Fonts and icons keep their own licences (see `LICENSE`).

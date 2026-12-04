@@ -1,0 +1,19 @@
+{
+  "name": "brewlab",
+  "version": "1.0.0",
+  "description": "Pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal. Works offline.",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "css": "node scripts/build-css.mjs",
+    "build": "node scripts/build-offline.mjs"
+  },
+  "devDependencies": {
+    "tailwindcss": "^3.4.17"
+  }
+}

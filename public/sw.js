@@ -1,30 +1,34 @@
 // BrewLab offline cache.
-// - On install, the whole app (page, fonts, icons, manifest and the optional
-//   account script) is saved so BrewLab opens with no connection at all.
+// Every path is relative to where the app is hosted, so the same file works
+// at the root of a domain or in a sub-folder such as
+// https://<user>.github.io/brewlab/.
+// - On install, the whole app (page, fonts, icons and manifest) is saved so
+//   BrewLab opens with no connection at all.
 // - App page: network first so updates show up right away when online, but
 //   if the network is missing or too slow (e.g. one bar in the kitchen) the
 //   saved copy is shown after a short wait instead of a blank screen.
 // - Fonts, icons and the manifest: cache first (they rarely change).
-// - The account/sync script: network first with a cached fallback.
-// - API and Identity requests are never cached.
-const CACHE = 'brewlab-v4';
+const CACHE = 'brewlab-v5';
 const PAGE_TIMEOUT_MS = 3500;
+const BASE = self.registration.scope; // e.g. https://user.github.io/brewlab/
+const at = (path) => new URL(path, BASE).href;
+
+const PAGE = at('./');
 const PRECACHE = [
-  '/',
-  '/manifest.webmanifest',
-  '/icons/favicon.svg',
-  '/icons/apple-touch-icon.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-maskable-512.png',
-  '/fonts/inter-latin.woff2',
-  '/fonts/inter-latin-ext.woff2',
-  '/fonts/fraunces-latin.woff2',
-  '/fonts/fraunces-latin-ext.woff2',
-  '/fonts/jetbrains-mono-latin.woff2',
-  '/fonts/jetbrains-mono-latin-ext.woff2',
-  '/assets/sync.js',
-];
+  './',
+  'manifest.webmanifest',
+  'icons/favicon.svg',
+  'icons/apple-touch-icon.png',
+  'icons/icon-192.png',
+  'icons/icon-512.png',
+  'icons/icon-maskable-512.png',
+  'fonts/inter-latin.woff2',
+  'fonts/inter-latin-ext.woff2',
+  'fonts/fraunces-latin.woff2',
+  'fonts/fraunces-latin-ext.woff2',
+  'fonts/jetbrains-mono-latin.woff2',
+  'fonts/jetbrains-mono-latin-ext.woff2',
+].map(at);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -40,7 +44,7 @@ self.addEventListener('install', (event) => {
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('brewlab-') && k !== CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -92,7 +96,7 @@ self.addEventListener('message', (event) => {
   const port = event.ports && event.ports[0];
   if (!port) return;
   caches.open(CACHE)
-    .then((cache) => Promise.all(['/', '/fonts/inter-latin.woff2', '/icons/favicon.svg'].map((url) => cache.match(url))))
+    .then((cache) => Promise.all([PAGE, at('fonts/inter-latin.woff2'), at('icons/favicon.svg')].map((url) => cache.match(url))))
     .then((hits) => port.postMessage({ ready: hits.every(Boolean) }))
     .catch(() => port.postMessage({ ready: false }));
 });
@@ -101,18 +105,15 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/.netlify/') || url.pathname.startsWith('/download/')) return;
+  if (url.origin !== self.location.origin || !url.href.startsWith(BASE)) return;
+  const path = url.href.slice(BASE.length).split(/[?#]/)[0]; // path inside the app folder
+  if (path.startsWith('download/')) return;
 
-  if (request.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
-    event.respondWith(networkFirst(request, '/', PAGE_TIMEOUT_MS));
+  if (request.mode === 'navigate' || path === '' || path === 'index.html') {
+    event.respondWith(networkFirst(request, PAGE, PAGE_TIMEOUT_MS));
     return;
   }
-  if (url.pathname.startsWith('/fonts/') || url.pathname.startsWith('/icons/') || url.pathname === '/manifest.webmanifest') {
+  if (path.startsWith('fonts/') || path.startsWith('icons/') || path === 'manifest.webmanifest') {
     event.respondWith(cacheFirst(request));
-    return;
-  }
-  if (url.pathname.startsWith('/assets/')) {
-    event.respondWith(networkFirst(request));
   }
 });
