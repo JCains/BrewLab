@@ -199,7 +199,7 @@
           <div class="flex items-center gap-2">
             <h1 class="font-serif font-bold text-lg sm:text-xl tracking-tight">BrewLab</h1>
             <span class="roaster-only hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-mono font-medium bg-crema-500/15 text-crema-600 dark:text-crema-400 border border-crema-500/25">
-              r/pourover × SR900
+              Pour-over × SR900
             </span>
           </div>
           <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80 hidden sm:block">Community Brew Matrix<span class="roaster-only"> & Fluid-Bed Roast Companion</span></p>
@@ -251,7 +251,7 @@
     <div class="flex items-center justify-between gap-3 px-4 py-3 rounded-xl bg-white dark:bg-espresso-850 border border-crema-500/50 text-espresso-900 dark:text-parchment-50 text-sm shadow-xl">
       <div class="flex items-center gap-2.5">
         <i data-lucide="sparkles" class="w-4 h-4 text-crema-500 shrink-0"></i>
-        <span id="toast-message" role="status">Matched roasted batch to optimal r/pourover profile!</span>
+        <span id="toast-message" role="status">Matched your roasted batch to a suggested recipe!</span>
       </div>
       <div class="flex items-center gap-1 shrink-0">
         <button id="toast-action" onclick="runToastAction()" class="hidden px-3 min-h-[36px] rounded-lg text-xs font-bold bg-crema-500 hover:bg-crema-600 text-white"></button>
@@ -286,10 +286,10 @@
         <div class="flex flex-row items-center justify-between gap-2 border-b border-parchment-100 dark:border-espresso-800 pb-4">
           <div class="min-w-0">
             <h2 class="font-serif text-lg sm:text-xl font-bold flex items-center gap-2">
-              <span>r/pourover Community Brew Matrix</span>
+              <span>Community Brew Matrix</span>
             </h2>
             <p class="hidden sm:block text-xs sm:text-sm text-espresso-700/80 dark:text-parchment-300/80">
-              Select your bean's origin region & roast level to surface top-voted Reddit methods and calculate exact water & bloom targets.
+              Select your bean's origin region & roast level to see popular community methods and calculate exact water & bloom targets.
             </p>
           </div>
           <button id="reset-filters-btn" onclick="resetFilters()" class="hidden shrink-0 inline-flex items-center gap-1.5 text-xs font-semibold px-3 min-h-[40px] rounded-xl bg-parchment-100 dark:bg-espresso-800 hover:bg-parchment-200 dark:hover:bg-espresso-700 transition-colors">
@@ -320,7 +320,7 @@
           </div>
         </div>
 
-        <!-- Matching Reddit Profiles Cards -->
+        <!-- Matching recipe cards -->
         <div class="space-y-2 pt-1">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="block text-xs font-mono uppercase tracking-wider text-espresso-700/80 dark:text-parchment-300/80">
@@ -356,9 +356,9 @@
                 </p>
               </div>
               <div class="text-right shrink-0">
-                <span class="hidden sm:block text-[11px] font-mono uppercase tracking-wider text-espresso-700/80 dark:text-parchment-300/80">Reddit Consensus</span>
+                <span class="hidden sm:block text-[11px] font-mono uppercase tracking-wider text-espresso-700/80 dark:text-parchment-300/80">Recipe</span>
                 <span id="selected-profile-upvotes" class="inline-flex items-center gap-1 text-xs font-mono font-semibold text-crema-600 dark:text-crema-400">
-                  <i data-lucide="arrow-big-up" class="w-4 h-4 fill-current"></i> 4.8k r/pourover
+                  Community recipe
                 </span>
               </div>
             </div>
@@ -506,11 +506,11 @@
               </div>
             </div>
 
-            <!-- Reddit Community Notes -->
+            <!-- Recipe dial-in notes -->
             <div class="p-3.5 rounded-xl bg-parchment-100/60 dark:bg-espresso-850/80 border-l-4 border-crema-500 text-xs sm:text-sm space-y-1">
               <div class="font-semibold flex items-center gap-1.5 text-espresso-900 dark:text-parchment-100">
                 <i data-lucide="message-square-quote" class="w-4 h-4 text-crema-500"></i>
-                <span>r/pourover Dial-In Notes</span>
+                <span>Dial-In Notes</span>
               </div>
               <p id="selected-profile-notes" class="line-clamp-3 sm:line-clamp-none text-espresso-800/90 dark:text-parchment-200/85 leading-relaxed">
                 Keep water right off boil for dense washed Ethiopians. Five equal pours maintain high slurry temperature without stalling fines.
@@ -999,7 +999,7 @@
               </div>
               <div class="flex gap-2">
                 <label for="roast-batch-title" class="sr-only">Batch name</label>
-                <input id="roast-batch-title" type="text" placeholder="e.g. 10-Speed Batch #1" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500" />
+                <input id="roast-batch-title" type="text" placeholder="e.g. Ethiopia Batch #1" class="flex-1 min-w-0 px-3 py-2.5 rounded-xl text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500" />
                 <button onclick="saveRoastBatchToJournal()" class="shrink-0 inline-flex items-center gap-1.5 px-4 min-h-[44px] rounded-xl bg-espresso-900 dark:bg-crema-500 text-white text-xs font-semibold hover:opacity-90 shrink-0">
                   <i data-lucide="save" class="w-3.5 h-3.5"></i>
                   <span>Save Batch</span>
@@ -1161,7 +1161,7 @@
   </nav>
 
   <footer class="border-t border-parchment-200 dark:border-espresso-800 py-4 px-4 text-center text-xs text-espresso-700/80 dark:text-parchment-300/80">
-    BrewLab Companion — Curated from popular r/pourover community recipes & fluid bed (SR900, SR800) home-roasting benchmarks.
+    BrewLab — an independent project, not affiliated with or endorsed by any roaster, grinder, coffee company or person named in it. Recipes are credited to the people who published them and described in BrewLab's own words.
   </footer>
 
   <!-- iPhone Installation Guide Modal -->
@@ -1249,7 +1249,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
         <div class="sm:col-span-2">
           <label for="cp-name" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Bean / Profile Name</label>
-          <input id="cp-name" type="text" maxlength="80" placeholder="e.g. Sweet Maria's Ethiopia Dry Process" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500" />
+          <input id="cp-name" type="text" maxlength="80" placeholder="e.g. Ethiopia Dry Process" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500" />
         </div>
         <div>
           <label for="cp-roast" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Target Roast Level</label>
@@ -1620,6 +1620,7 @@
       </section>
 
       <p class="text-[11px] text-center text-espresso-700/80 dark:text-parchment-300/80">BrewLab by <a href="https://github.com/JCains" target="_blank" rel="noopener" class="font-semibold underline underline-offset-2 hover:text-crema-600">JCains</a> · free and open source (MIT) · <a href="https://github.com/JCains/BrewLab" target="_blank" rel="noopener" class="font-semibold underline underline-offset-2 hover:text-crema-600">source code</a></p>
+      <p class="text-[11px] text-center text-espresso-700/80 dark:text-parchment-300/80">An independent project, not affiliated with or endorsed by any roaster, grinder, coffee company or person named in it. Product names only say what BrewLab works with, and recipes are credited to the people who published them.</p>
 
       <div class="sheet-actions -mx-5 sm:-mx-6 px-5 sm:px-6 pt-3 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:pb-6 bg-white dark:bg-espresso-900 border-t border-parchment-100 dark:border-espresso-800">
       <button onclick="closeSettingsModal()" class="w-full inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-4 rounded-xl bg-parchment-100 dark:bg-espresso-800 hover:bg-parchment-200 dark:hover:bg-espresso-700 font-semibold text-xs sm:text-sm transition-colors">Done</button>
@@ -1757,7 +1758,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // 1. CURATED DATABASE: ORIGIN REGIONS, ROAST LEVELS & R/POUROVER RECIPES
+    // 1. CURATED DATABASE: ORIGIN REGIONS, ROAST LEVELS & POPULAR COMMUNITY RECIPES
     // -------------------------------------------------------------------------
     const ORIGIN_REGIONS = [
       { id: 'all', label: 'All Origins', icon: 'globe' },
@@ -1781,7 +1782,6 @@
         id: 'hoffmann-5pour',
         name: 'James Hoffmann 5-Pour V60',
         brewer: 'Hario V60',
-        upvotes: '4.9k',
         regions: ['ethiopia', 'colombia', 'central'],
         roasts: ['light', 'nordic'],
         tagline: 'High-clarity pulse pouring for dense washed floral & citrus coffees.',
@@ -1794,7 +1794,7 @@
         tempF: 207,
         grind: '80–85 clicks (1R + 20–25)',
         agitation: 'Bloom swirl + final gentle swirl',
-        notes: 'r/pourover gold standard for washed Ethiopians and Kenyans. On the Kingrinder K6, 80–85 clicks from true zero (1 full rotation + 20–25) hits the sweet spot; go up to 90 if dense Ethiopian fines stall drawdown.',
+        notes: 'A popular go-to for washed Ethiopians and Kenyans. On the Kingrinder K6, 80–85 clicks from true zero (1 full rotation + 20–25) hits the sweet spot; go up to 90 if dense Ethiopian fines stall drawdown.',
         steps: [
           { timeSec: 0, label: 'Bloom Pour', fraction: 0.18, action: 'Pour 3× coffee weight evenly, gentle swirl to saturate all grounds.' },
           { timeSec: 45, label: 'Pour 1 (to 40%)', fraction: 0.22, action: 'Steady spiral pour from center outward.' },
@@ -1807,7 +1807,6 @@
         id: 'lance-121',
         name: 'Lance Hedrick 1-2-1 / Double Bloom',
         brewer: 'V60 / Origami',
-        upvotes: '3.7k',
         regions: ['ethiopia', 'colombia', 'central'],
         roasts: ['nordic', 'light'],
         tagline: 'Extended double-bloom degassing for ultra-light & freshly roasted beans.',
@@ -1820,7 +1819,7 @@
         tempF: 208,
         grind: '88–95 clicks (1R + 28–35)',
         agitation: 'High bloom agitation + laminar main pour',
-        notes: 'Beloved on r/pourover for Nordic roasts and fresh SR900 home roasts. Setting the Kingrinder K6 to 88–95 clicks (1 full rotation + 28–35) pairs a coarser particle size with a 60s bloom to unlock pure sweetness without astringency.',
+        notes: 'A favourite for Nordic roasts and fresh SR900 home roasts. Setting the Kingrinder K6 to 88–95 clicks (1 full rotation + 28–35) pairs a coarser particle size with a 60s bloom to unlock pure sweetness without astringency.',
         steps: [
           { timeSec: 0, label: 'Extended Bloom', fraction: 0.18, action: 'Pour 3× dose aggressively, swirl/excavate thoroughly, wait full 60s.' },
           { timeSec: 60, label: 'Single Laminar Pour', fraction: 0.82, action: 'Pour steady center-to-spiral stream at 5–7g/s until target weight.' },
@@ -1831,7 +1830,6 @@
         id: 'kasuya-46',
         name: 'Tetsu Kasuya 4:6 Method',
         brewer: 'V60 / Switch',
-        upvotes: '4.2k',
         regions: ['colombia', 'central', 'ethiopia'],
         roasts: ['light', 'medium'],
         tagline: 'Coarse-grind 5-pulse structure engineered to amplify sweetness & body.',
@@ -1844,7 +1842,7 @@
         tempF: 198,
         grind: '100–110 clicks (1R + 40–50)',
         agitation: 'Low (let each pulse drain)',
-        notes: 'Top r/pourover pick for Anaerobic Naturals, Honey-processed Central Americans, and fruity Colombians. Dial the Kingrinder K6 to 100–110 clicks (1 full rotation + 40–50) with 92°C water to highlight syrupy sweetness without over-extracting fermenty notes.',
+        notes: 'A common pick for Anaerobic Naturals, Honey-processed Central Americans, and fruity Colombians. Dial the Kingrinder K6 to 100–110 clicks (1 full rotation + 40–50) with 92°C water to highlight syrupy sweetness without over-extracting fermenty notes.',
         steps: [
           { timeSec: 0, label: 'Pour 1 — Acidity Balance', fraction: 0.17, action: 'First part of the 40% sweetness/acidity phase.' },
           { timeSec: 45, label: 'Pour 2 — Sweetness Push', fraction: 0.23, action: 'Completes the first 40% of total water; boosts perceived sweetness.' },
@@ -1857,7 +1855,6 @@
         id: 'april-flatbed',
         name: 'April / Kalita Flat-Bed Circle-Center',
         brewer: 'Kalita Wave / April',
-        upvotes: '2.9k',
         regions: ['central', 'colombia', 'ethiopia'],
         roasts: ['light', 'medium', 'nordic'],
         tagline: 'Dual-stage circle + center pours for balanced, tea-like sweetness.',
@@ -1870,7 +1867,7 @@
         tempF: 201,
         grind: '90–95 clicks (1R + 30–35)',
         agitation: 'Controlled stream velocity',
-        notes: 'Popular on r/pourover for flat-bottom drippers (Kalita Wave 185, Orea V3, April). Setting the Kingrinder K6 to 90–95 clicks (1 full rotation + 30–35) prevents Wave filter clogging while keeping extraction balanced.',
+        notes: 'Popular for flat-bottom drippers (Kalita Wave 185, Orea V3, April). Setting the Kingrinder K6 to 90–95 clicks (1 full rotation + 30–35) prevents Wave filter clogging while keeping extraction balanced.',
         steps: [
           { timeSec: 0, label: 'Bloom (Circle + Center)', fraction: 0.16, action: 'Pour 60% in circles, 40% in center; let bloom for 40s.' },
           { timeSec: 40, label: 'Main Pour 1', fraction: 0.42, action: 'Steady spiral pour keeping water level low and consistent.' },
@@ -1881,7 +1878,6 @@
         id: 'osmotic-dark',
         name: 'Osmotic Flow (Dark / Sumatra / Classic)',
         brewer: 'V60 / Kono',
-        upvotes: '3.1k',
         regions: ['asia', 'colombia', 'central'],
         roasts: ['dark', 'medium'],
         tagline: 'Low-temp center-focused extraction that eliminates bitterness & ash.',
@@ -1894,7 +1890,7 @@
         tempF: 183,
         grind: '98–105 clicks (1R + 38–45)',
         agitation: 'Minimal (quarter-sized center)',
-        notes: 'The r/pourover secret weapon for Medium-Dark/Dark roasts, Mandheling Sumatra, and Brazilian nutty coffees. Set the Kingrinder K6 to 98–105 clicks (1 full rotation + 38–45) with 84°C water so bitter outer oils stay trapped in the coffee wall.',
+        notes: 'A reliable choice for Medium-Dark/Dark roasts, Mandheling Sumatra, and Brazilian nutty coffees. Set the Kingrinder K6 to 98–105 clicks (1 full rotation + 38–45) with 84°C water so bitter outer oils stay trapped in the coffee wall.',
         steps: [
           { timeSec: 0, label: 'Gentle Center Bloom', fraction: 0.14, action: 'Pour slowly in a coin-sized circle in the center; watch CO₂ dome rise.' },
           { timeSec: 35, label: 'Osmotic Pulse 1', fraction: 0.43, action: 'Pour gently into the center dark foam spot without disturbing walls.' },
@@ -1903,9 +1899,8 @@
       },
       {
         id: 'decaf-low-fines',
-        name: 'r/pourover Decaf Low-Agitation V60',
+        name: 'Decaf Low-Agitation V60',
         brewer: 'V60 / Cafec Abaca',
-        upvotes: '2.4k',
         regions: ['decaf'],
         roasts: ['light', 'medium', 'dark'],
         tagline: 'Coarser grind & 2-pour structure to prevent decaf filter stalling.',
@@ -1918,7 +1913,7 @@
         tempF: 194,
         grind: '95–102 clicks (1R + 35–42)',
         agitation: 'Very Low (prevents fines migration)',
-        notes: 'Ethyl Acetate (Sugarcane) & Swiss Water decafs are brittle and produce excess fines. r/pourover consensus: open the Kingrinder K6 up to 95–102 clicks (1 full rotation + 35–42), drop water to 90°C, and avoid aggressive swirling so drawdown finishes under 2:50.',
+        notes: 'Ethyl Acetate (Sugarcane) & Swiss Water decafs are brittle and produce excess fines. A common approach: open the Kingrinder K6 up to 95–102 clicks (1 full rotation + 35–42), drop water to 90°C, and avoid aggressive swirling so drawdown finishes under 2:50.',
         steps: [
           { timeSec: 0, label: 'Gentle Bloom', fraction: 0.16, action: 'Pour softly from low spout height; avoid aggressive swirling.' },
           { timeSec: 40, label: 'Primary Center-Spiral Pour', fraction: 0.54, action: 'Smooth, low-turbulence pour to 70% total water.' },
@@ -1933,15 +1928,15 @@
     const SR900_PRESETS = [
       {
         id: 'sr900-10speed',
-        name: "Sweet Maria's 10-Speed (Pour-Over)",
+        name: 'Multi-Origin Blend City+ (Pour-Over)',
         roastLevel: 'light',
         charge: '120g–225g',
         fcSec: 405,
         dropSec: 495,
         greenG: 225,
         dropG: 193.5,
-        desc: 'r/roasting SR900 City+ curve (14.0% loss, 18.2% DTR) balancing raw sugar, dark cocoa & bright lemon/grapefruit acidity.',
-        techNotes: 'SR800/SR900 roaster community & r/roasting consensus for 10-Speed Blend: aim for First Crack around 6:30–6:50 with moderate heat so multi-origin beans develop evenly without scorching, then drop around 8:15 (~14.0% weight loss) to preserve its signature grapefruit & lemon sparkle for pour-over.',
+        desc: 'SR900 City+ curve (14.0% loss, 18.2% DTR) balancing raw sugar, dark cocoa & bright lemon/grapefruit acidity.',
+        techNotes: 'For a multi-origin blend: aim for First Crack around 6:30–6:50 with moderate heat so multi-origin beans develop evenly without scorching, then drop around 8:15 (~14.0% weight loss) to preserve its signature grapefruit & lemon sparkle for pour-over.',
         steps: [
           { time: '0:00', phase: 'Drying', fan: 9, power: 6, cue: 'Even loft across multi-origin blend beans' },
           { time: '2:15', phase: 'Yellowing', fan: 8, power: 7, cue: 'Smooth color shift; avoid rushing heat early' },
@@ -2527,7 +2522,7 @@
               <div>
                 <div class="flex items-center justify-between gap-2 text-[11px] font-mono ${p.isCustom ? 'pr-16' : ''}">
                   <span class="px-2 py-0.5 rounded bg-white dark:bg-espresso-800 text-espresso-800 dark:text-parchment-200 font-semibold border border-parchment-200/70 dark:border-espresso-700">${escapeHTML(p.brewer)}</span>
-                  <span class="text-crema-600 dark:text-crema-400 font-semibold">${p.isCustom ? '★ Your recipe' : '▲ ' + escapeHTML(p.upvotes)}</span>
+                  <span class="text-crema-600 dark:text-crema-400 font-semibold">${p.isCustom ? '★ Your recipe' : 'Community'}</span>
                 </div>
                 <h4 class="font-serif font-bold text-base mt-2 text-espresso-900 dark:text-parchment-50 break-words">${escapeHTML(p.name)}</h4>
                 <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80 line-clamp-2 mt-1">${escapeHTML(p.tagline)}</p>
@@ -2618,10 +2613,8 @@
       document.getElementById('selected-profile-title').textContent = profile.name;
       document.getElementById('selected-profile-subtitle').textContent = profile.tagline;
       const upvotes = document.getElementById('selected-profile-upvotes');
-      upvotes.innerHTML = profile.isCustom
-        ? '★ Your recipe'
-        : `<i data-lucide="arrow-big-up" class="w-4 h-4 fill-current"></i> ${escapeHTML(profile.upvotes)} r/pourover`;
-      upvotes.previousElementSibling.textContent = profile.isCustom ? 'Custom' : 'Reddit Consensus';
+      upvotes.textContent = profile.isCustom ? '★ Your recipe' : 'Community recipe';
+      upvotes.previousElementSibling.textContent = profile.isCustom ? 'Custom' : 'Recipe';
 
       // Sync Inputs
       syncDoseAndRatioInputs(false);
@@ -6304,8 +6297,12 @@
     }
 
     // Which SR900 profile a saved roast used (older roasts only kept the name)
+    // Built-in profiles that were renamed: older roasts saved only the name
+    const RENAMED_PRESETS = { "Sweet Maria's 10-Speed (Pour-Over)": 'sr900-10speed' };
     function roastPresetKey(r, presets) {
       if (r.presetId && presets.some(p => p.id === r.presetId)) return r.presetId;
+      const oldId = RENAMED_PRESETS[r.presetName];
+      if (oldId && presets.some(p => p.id === oldId)) return oldId;
       const byName = presets.find(p => p.name === r.presetName);
       return byName ? byName.id : 'name:' + (r.presetName || 'Unknown profile');
     }
@@ -6563,7 +6560,7 @@
       const notes = val('rc-notes').trim().slice(0, 300);
       const editId = val('rc-edit-id');
       const existing = editId && state.customRecipes.find(r => r.id === editId);
-      const recipe = existing || { id: newId('recipe'), isCustom: true, upvotes: '' };
+      const recipe = existing || { id: newId('recipe'), isCustom: true };
       Object.assign(recipe, {
         name: name.slice(0, 80),
         brewer,

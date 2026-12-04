@@ -154,6 +154,13 @@ choose to share a brew: the link itself carries that brew's details. Use
 - **Ideas, questions, recipes and roast profiles:** [Discussions](https://github.com/JCains/BrewLab/discussions).
 - **Pull requests** are welcome. Please keep the app dependency-free at runtime and working offline.
 
+## Names and credits
+
+BrewLab is an independent project. It isn't affiliated with or endorsed by any roaster, grinder or coffee
+company, or by any person named in it. Product names (such as SR900, SR800 and the grinders) are used only to
+say what BrewLab works with. Recipes are credited to the people who published them and are described in
+BrewLab's own words; please use the original sources for the full method.
+
 ## License
 
 [MIT](LICENSE), copyright Jessie Cains. You're welcome to reuse and adapt BrewLab; the licence asks that you keep the
