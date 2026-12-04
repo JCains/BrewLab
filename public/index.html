@@ -10,6 +10,17 @@
   <meta name="apple-mobile-web-app-title" content="BrewLab" />
   <meta name="theme-color" content="#120D0A" />
   <meta name="description" content="Pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal." />
+  <!-- Link previews (Reddit, Discord, iMessage, Facebook...). Forks: change these URLs to your own site. -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="BrewLab" />
+  <meta property="og:title" content="BrewLab: pour-over timer, SR900 roast companion &amp; coffee journal" />
+  <meta property="og:description" content="Free and open source. Paced pour timer, grind tips for your grinder, bean inventory and a dial-in journal. No account, works offline." />
+  <meta property="og:url" content="https://jcains.github.io/BrewLab/" />
+  <meta property="og:image" content="https://jcains.github.io/BrewLab/og-image.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="BrewLab on an iPhone showing the live pour-over timer mid-pour" />
+  <meta name="twitter:card" content="summary_large_image" />
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml" />
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -1582,6 +1593,19 @@
             <option value="0">Don't pace pours</option>
           </select>
           <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80 mt-1">The brew timer gives each pour enough time at this speed, shows a countdown while you pour and what the scale should read, and pushes later pours back when a pour needs longer.</p>
+        </div>
+      </section>
+
+      <!-- Feedback: bug reports and ideas go to GitHub (forks: change FEEDBACK_REPO) -->
+      <section aria-labelledby="feedback-heading" class="p-4 rounded-xl bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-800 space-y-2.5">
+        <div class="flex items-center gap-2">
+          <i data-lucide="message-square-quote" class="w-4 h-4 text-crema-500"></i>
+          <h4 id="feedback-heading" class="font-semibold text-sm">Feedback and ideas</h4>
+        </div>
+        <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80">Found a bug or want a feature? Tell me on GitHub (a free account is needed to post).</p>
+        <div class="flex flex-wrap gap-2">
+          <a id="feedback-bug" href="https://github.com/JCains/BrewLab/issues/new?template=bug.yml" target="_blank" rel="noopener" class="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl border border-parchment-200 dark:border-espresso-700 hover:border-crema-500 font-semibold text-xs">Report a bug</a>
+          <a id="feedback-idea" href="https://github.com/JCains/BrewLab/discussions" target="_blank" rel="noopener" class="flex-1 inline-flex items-center justify-center gap-1.5 min-h-[44px] py-2.5 px-3 rounded-xl border border-parchment-200 dark:border-espresso-700 hover:border-crema-500 font-semibold text-xs"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-crema-500"></i> Ideas and questions</a>
         </div>
       </section>
 

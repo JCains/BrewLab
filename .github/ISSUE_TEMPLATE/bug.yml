@@ -1,0 +1,33 @@
+name: Bug report
+description: Something in BrewLab isn't working right
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - iPhone (Home Screen app)
+        - iPhone (Safari)
+        - Android
+        - Computer
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: area
+    attributes:
+      label: Which part of the app?
+      placeholder: e.g. brew timer, SR900 roaster, journal, settings
+  - type: textarea
+    id: extra
+    attributes:
+      label: Screenshots or anything else
+      description: Optional. Please don't paste a backup file; it contains your whole journal.

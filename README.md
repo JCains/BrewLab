@@ -2,6 +2,19 @@
 
 A free, open-source pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal.
 
+**[Open BrewLab →](https://jcains.github.io/BrewLab/)** (works on iPhone, Android and computers; nothing to install)
+
+<p align="center">
+  <img src="docs/screenshots/timer.jpg" width="200" alt="Live brew timer counting down a pour, with the scale reading to aim for" />
+  <img src="docs/screenshots/bean.jpg" width="200" alt="Bean page: grams left, rest day, go-to brew and taste notes" />
+  <img src="docs/screenshots/dialin.jpg" width="200" alt="Dial-in chart of rating against grind setting" />
+</p>
+<p align="center">
+  <img src="docs/screenshots/compare.jpg" width="200" alt="Two brews compared side by side, with what changed highlighted" />
+  <img src="docs/screenshots/recipes.jpg" width="200" alt="Recipe picker filtered by origin and roast level" />
+  <img src="docs/screenshots/roaster.jpg" width="200" alt="Fresh Roast SR900 roast profiles with cup ratings" />
+</p>
+
 BrewLab is a single web page with no server, no account and no tracking. Everything you save stays in your own
 browser, and once it's opened it works with no internet connection. You can install it to your phone's home screen
 like an app.
@@ -71,8 +84,9 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 
 ## Use it
 
-- **Hosted copy:** open the GitHub Pages link for this repository (see the repo's About section). On iPhone, tap
-  **Share → Add to Home Screen**. On Android or desktop Chrome, use **Install app**.
+- **Hosted copy:** open https://jcains.github.io/BrewLab/. On iPhone, open it in Safari and tap
+  **Share → Add to Home Screen**. On Android or desktop Chrome, use **Install app**. The Home Screen app keeps its
+  own data, separate from Safari, so start there (or move your journal with **Settings → Back up** and **Restore**).
 - **One file, no website:** in the app, choose **Settings → Use offline → Download standalone file**. That gives
   you `BrewLab.html`, which opens in any browser straight from your computer.
 
@@ -136,7 +150,9 @@ choose to share a brew: the link itself carries that brew's details. Use
 
 ## Contributing
 
-Issues and pull requests are welcome. Please keep the app dependency-free at runtime and working offline.
+- **Found a bug?** [Open a bug report](https://github.com/JCains/BrewLab/issues/new?template=bug.yml).
+- **Ideas, questions, recipes and roast profiles:** [Discussions](https://github.com/JCains/BrewLab/discussions).
+- **Pull requests** are welcome. Please keep the app dependency-free at runtime and working offline.
 
 ## License
 
