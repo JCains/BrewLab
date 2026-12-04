@@ -6,7 +6,7 @@ BrewLab is a single web page with no server, no account and no tracking. Everyth
 browser, and once it's opened it works with no internet connection. You can install it to your phone's home screen
 like an app.
 
-Made by [JCains](https://github.com/JCains). The original is at https://github.com/JCains/BrewLab, and the live app
+Made by Jessie Cains ([JCains](https://github.com/JCains)). The original is at https://github.com/JCains/BrewLab, and the live app
 is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 [buy me a coffee on Ko-fi](https://ko-fi.com/jcains).
 
@@ -128,5 +128,5 @@ Issues and pull requests are welcome. Please keep the app dependency-free at run
 
 ## License
 
-[MIT](LICENSE), copyright JCains. You're welcome to reuse and adapt BrewLab; the licence asks that you keep the
+[MIT](LICENSE), copyright Jessie Cains. You're welcome to reuse and adapt BrewLab; the licence asks that you keep the
 copyright notice, so please credit the original. Fonts and icons keep their own licences (see `LICENSE`).
