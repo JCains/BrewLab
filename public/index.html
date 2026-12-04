@@ -544,6 +544,10 @@
                 <span>Reset</span>
               </button>
             </div>
+            <button id="btn-timer-complete" onclick="completeBrew()" class="hidden w-full flex items-center justify-center gap-2 min-h-[60px] py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-base sm:text-lg shadow-md transition-all active:scale-[0.98]">
+              <i data-lucide="circle-check" class="w-5 h-5"></i>
+              <span>Complete: drawdown done</span>
+            </button>
 
             <!-- Live Stage Timeline Pills -->
             <div class="space-y-2 pt-2 border-t border-parchment-100 dark:border-espresso-800">
@@ -1371,6 +1375,7 @@
     </div>
     <div class="flex gap-3 px-4 sm:px-6 pb-5 pt-2 max-w-3xl w-full mx-auto">
       <button onclick="toggleTimer()" class="flex-1 inline-flex items-center justify-center gap-2 min-h-[64px] rounded-2xl bg-crema-500 hover:bg-crema-600 text-white text-xl font-bold"><span id="focus-toggle-text">Start</span></button>
+      <button id="focus-complete" onclick="completeBrew()" class="hidden flex-1 inline-flex items-center justify-center gap-2 min-h-[64px] rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xl font-bold">Complete</button>
       <button onclick="resetTimer()" class="inline-flex items-center justify-center min-h-[64px] px-6 rounded-2xl bg-parchment-200 dark:bg-espresso-800 text-lg font-semibold">Reset</button>
     </div>
   </div>
@@ -1564,6 +1569,7 @@
       "share-2":"<circle cx=\"18\" cy=\"5\" r=\"3\"/><circle cx=\"6\" cy=\"12\" r=\"3\"/><circle cx=\"18\" cy=\"19\" r=\"3\"/><line x1=\"8.59\" x2=\"15.42\" y1=\"13.51\" y2=\"17.49\"/><line x1=\"15.41\" x2=\"8.59\" y1=\"6.51\" y2=\"10.49\"/>",
       "image":"<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" ry=\"2\"/><circle cx=\"9\" cy=\"9\" r=\"2\"/><path d=\"m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21\"/>",
       "camera":"<path d=\"M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z\"/><circle cx=\"12\" cy=\"13\" r=\"3\"/>",
+      "circle-check":"<circle cx=\"12\" cy=\"12\" r=\"10\"/><path d=\"m9 12 2 2 4-4\"/>",
       "maximize-2":"<path d=\"M15 3h6v6\"/><path d=\"m21 3-7 7\"/><path d=\"m3 21 7-7\"/><path d=\"M9 21H3v-6\"/>",
       "message-square-quote":"<path d=\"M14 14a2 2 0 0 0 2-2V8h-2\"/><path d=\"M22 17a2 2 0 0 1-2 2H6.828a2 2 0 0 0-1.414.586l-2.202 2.202A.71.71 0 0 1 2 21.286V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2z\"/><path d=\"M8 14a2 2 0 0 0 2-2V8H8\"/>",
       "moon":"<path d=\"M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401\"/>",
@@ -2530,6 +2536,7 @@
         linkedRoastId: state.linkedRoastId,
         beanName: document.getElementById('brew-bean-name').value,
         timer: { running: state.timerRunning, accumulatedMs: state.accumulatedMs, startedAt: state.startedAt },
+        done: state.brewDone,
         savedAt: Date.now()
       }));
     }
@@ -2634,7 +2641,11 @@
         // Don't replay the alert for the stage you were already on
         const { steps } = computeBrewSchedule(profile, state.coffeeDose, state.customRatio ?? profile.defaultRatio);
         state.lastAlertedStageIndex = steps.reduce((idx, st, i) => (state.elapsedSeconds >= st.timeSec ? i : idx), 0);
-        if (t.running) {
+        const d = saved.done;
+        if (!t.running && d && Number(d.total) > 0) {
+          state.brewDone = { total: Number(d.total), drawdown: Number(d.drawdown) || 0, target: Number(d.target) || 0, targetDrawdown: Number(d.targetDrawdown) || 0 };
+          markBrewComplete();
+        } else if (t.running) {
           toggleTimer(); // resumes from the restored time
         } else {
           document.getElementById('btn-timer-text').textContent = 'Resume Brew';
@@ -2720,8 +2731,21 @@
         countdown.classList.remove('is-hot');
       }
 
+      const done = state.brewDone;
+      if (done) {
+        countdown.textContent = `Total ${formatShortTime(done.total)} · drawdown ${formatShortTime(done.drawdown)}`;
+        countdown.classList.remove('is-hot');
+      }
+      document.getElementById('btn-timer-complete').classList.toggle('hidden', !started || !!done);
+      document.getElementById('focus-complete').classList.toggle('hidden', !started || !!done);
+
       // Update Prompt Box & Next Scale Target
-      if (!started) {
+      if (done) {
+        document.getElementById('timer-stage-label').textContent = 'BREW COMPLETE';
+        document.getElementById('timer-next-weight').textContent = fmtWeight(steps[steps.length - 1].cumulativeWeight);
+        document.getElementById('timer-instruction-title').textContent = `Finished at ${formatShortTime(done.total)}`;
+        document.getElementById('timer-instruction-detail').textContent = `${drawdownSummary(done)} Rate the taste below and save: BrewLab uses the time and the taste together to suggest your next grind.`;
+      } else if (!started) {
         document.getElementById('timer-stage-label').textContent = 'PREPARE SCALE & KETTLE';
         document.getElementById('timer-next-weight').textContent = fmtWeight(bloomWater);
         document.getElementById('timer-instruction-title').textContent = 'Press Start as water hits coffee bed';
@@ -2797,7 +2821,7 @@
         const ratio = state.customRatio !== null ? state.customRatio : profile.defaultRatio;
         const done = state.elapsedSeconds >= computeBrewSchedule(profile, state.coffeeDose, ratio).totalSeconds;
         const detail = document.getElementById('timer-countdown').textContent || (done ? 'Brew complete' : document.getElementById('timer-instruction-title').textContent);
-        const label = state.timerRunning ? 'Brewing' : 'Brew paused';
+        const label = state.brewDone ? 'Brew complete' : state.timerRunning ? 'Brewing' : 'Brew paused';
         const time = formatMMSS(state.elapsedSeconds);
         return { key: `brew|${label}`, time, detail, html: liveBarHTML('brew', label, time, detail, state.timerRunning, 'droplets') };
       }
@@ -2885,7 +2909,7 @@
       fc.textContent = cd.textContent || document.getElementById('timer-instruction-detail').textContent.trim();
       fc.className = `font-mono text-lg sm:text-2xl font-semibold min-h-[2rem] px-4 py-1 rounded-full ${cd.classList.contains('is-hot') ? 'bg-crema-500 text-white' : ''}`;
       document.getElementById('focus-progress').style.width = document.getElementById('timer-progress-bar').style.width;
-      document.getElementById('focus-toggle-text').textContent = state.timerRunning ? 'Pause' : (state.elapsedSeconds > 0 ? 'Resume' : 'Start');
+      document.getElementById('focus-toggle-text').textContent = state.brewDone ? 'New brew' : state.timerRunning ? 'Pause' : (state.elapsedSeconds > 0 ? 'Resume' : 'Start');
     }
     // Turning a phone sideways while brewing opens the big view
     (function watchOrientation() {
@@ -3003,7 +3027,9 @@
         document.getElementById('btn-timer-icon').setAttribute('data-lucide', 'play');
         document.getElementById('timer-status-badge').textContent = 'PAUSED';
       } else {
-        // Start (or resume)
+        // Start (or resume). After a completed brew this starts a fresh one.
+        if (state.brewDone) resetTimer();
+        document.getElementById('btn-timer-icon').classList.add('fill-current');
         unlockAudio();
         state.timerRunning = true;
         state.startedAt = Date.now();
@@ -3038,6 +3064,8 @@
       state.accumulatedMs = 0;
       state.lastAlertedStageIndex = -1;
       state.pourEndBuzzed = -1;
+      state.brewDone = null;
+      document.getElementById('btn-timer-icon').classList.add('fill-current');
       document.getElementById('btn-timer-text').textContent = 'Start Brew';
       document.getElementById('btn-timer-icon').setAttribute('data-lucide', 'play');
       const badge = document.getElementById('timer-status-badge');
@@ -3836,9 +3864,91 @@
       return grinder.step < 1 ? value.toFixed(1) : String(Math.round(value));
     }
 
+
+    // ---- Complete button: stops the clock when the drawdown finishes ----
+    // How close a brew must finish to the recipe's time to count as on time
+    const TIME_SLACK = 20;
+
+    // The recipe's target finish and when its last pour ends (with pour pacing)
+    function brewTargets() {
+      const profile = getActiveProfile();
+      const ratio = state.customRatio !== null ? state.customRatio : profile.defaultRatio;
+      const { steps, totalSeconds } = computeBrewSchedule(profile, state.coffeeDose, ratio);
+      const lastPour = steps.length > 1 ? steps[steps.length - 2] : steps[0];
+      const lastPourEnd = lastPour ? lastPour.timeSec + (lastPour.pourSeconds || 0) : 0;
+      return { target: totalSeconds, lastPourEnd, targetDrawdown: Math.max(0, totalSeconds - lastPourEnd) };
+    }
+
+    function completeBrew() {
+      if (state.brewDone || !(state.timerRunning || state.elapsedSeconds > 0)) return;
+      if (state.timerRunning) {
+        state.accumulatedMs = getElapsedMs();
+        state.timerRunning = false;
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+        syncWakeLock();
+      }
+      state.elapsedSeconds = Math.floor(state.accumulatedMs / 1000);
+      const t = brewTargets();
+      state.brewDone = { total: state.elapsedSeconds, drawdown: Math.max(0, state.elapsedSeconds - t.lastPourEnd), target: t.target, targetDrawdown: t.targetDrawdown };
+      try { if (navigator.vibrate) navigator.vibrate([80, 40, 80]); } catch (e) { /* ignore */ }
+      speak(`Done at ${Math.floor(state.brewDone.total / 60)} minutes ${state.brewDone.total % 60} seconds.`);
+      markBrewComplete();
+      updateTimerUI();
+      saveLastBrew();
+      if (document.getElementById('focus-mode').classList.contains('hidden')) {
+        document.getElementById('brew-taste')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+
+    function markBrewComplete() {
+      document.getElementById('btn-timer-text').textContent = 'New Brew';
+      document.getElementById('btn-timer-icon').setAttribute('data-lucide', 'rotate-ccw');
+      document.getElementById('btn-timer-icon').classList.remove('fill-current');
+      const badge = document.getElementById('timer-status-badge');
+      badge.textContent = 'COMPLETE';
+      badge.className = 'px-2.5 py-1 rounded-full text-xs font-mono font-semibold bg-emerald-600 text-white';
+      refreshIcons(document.getElementById('btn-timer-start'));
+    }
+
+    // "12s slow", "1:05 fast", "on time"
+    function timeOffLabel(off) {
+      if (off === null) return '';
+      const a = Math.abs(off);
+      if (a < TIME_SLACK) return 'on time';
+      return `${a < 60 ? a + 's' : formatShortTime(a)} ${off > 0 ? 'slow' : 'fast'}`;
+    }
+
+    // Seconds a brew finished after (+) or before (-) its recipe's target
+    function brewTimeOffset(b) {
+      const t = Number(b && b.brewSeconds), target = Number(b && b.targetSeconds);
+      return t > 0 && target > 0 ? t - target : null;
+    }
+
+    function drawdownSummary(done) {
+      const off = done.total - done.target;
+      const dd = `Drawdown took ${formatShortTime(done.drawdown)}${done.targetDrawdown ? ` (the recipe allows about ${formatShortTime(done.targetDrawdown)})` : ''}.`;
+      if (Math.abs(off) < TIME_SLACK) return `${dd} Right on the recipe's ${formatShortTime(done.target)}.`;
+      return `${dd} That's ${timeOffLabel(off)} against the recipe's ${formatShortTime(done.target)}${off > 0 ? ', which usually points to a grind that is a bit fine' : ', which usually points to a grind that is a bit coarse'}.`;
+    }
+
+    // One line for brew cards: total time against target, plus drawdown
+    function brewTimeLine(b) {
+      if (!b.targetSeconds && !b.drawdownSeconds) return '';
+      const off = brewTimeOffset(b);
+      const parts = [];
+      if (b.brewSeconds) parts.push(`Finished ${formatShortTime(Number(b.brewSeconds))}${b.targetSeconds ? ` (target ${formatShortTime(Number(b.targetSeconds))}, ${timeOffLabel(off)})` : ''}`);
+      if (b.drawdownSeconds != null && b.drawdownSeconds !== '') parts.push(`drawdown ${formatShortTime(Number(b.drawdownSeconds))}`);
+      const warn = off !== null && Math.abs(off) >= TIME_SLACK;
+      return `<div class="text-[11px] font-mono inline-flex items-center gap-1 ${warn ? 'text-amber-700 dark:text-amber-400 font-semibold' : 'text-espresso-700/80 dark:text-parchment-300/80'}"><i data-lucide="timer" class="w-3 h-3"></i> ${escapeHTML(parts.join(' · '))}</div>`;
+    }
+
     function suggestNextBrew(b) {
       const taste = b.taste || '', body = b.body || '';
-      if (!taste && !body) return null;
+      const off = brewTimeOffset(b);
+      const slow = off !== null && off >= TIME_SLACK, fast = off !== null && off <= -TIME_SLACK;
+      const clock = off === null ? '' : `${formatShortTime(Number(b.brewSeconds))} against the recipe's ${formatShortTime(Number(b.targetSeconds))}`;
+      if (!taste && !body && !slow && !fast) return null;
       const grinder = GRINDERS[b.grinder] || GRINDERS.k6;
       const current = grindNumber(b);
       const nudge = grindNudge(grinder);
@@ -3849,13 +3959,20 @@
         const g = formatGrind(next, grinder);
         return { text: `Grind ${dir < 0 ? 'finer' : 'coarser'}: ${grinder.short} ${b.k6Clicks} → ${g}`, grind: g };
       };
+      // Only the time was logged: go by the drawdown
+      if (!taste && !body) {
+        const m = moveGrind(slow ? 1 : -1);
+        return { kind: 'adjust', text: `${m.text}.`, why: `It finished ${timeOffLabel(off)} (${clock}). A ${slow ? 'slow drawdown usually means the grind is too fine' : 'fast drawdown usually means the grind is too coarse'}. Note the taste next time to confirm.`, grind: m.grind, ratio: null };
+      }
       if (taste === 'sour') {
+        if (slow) return { kind: 'adjust', text: 'Keep the grind, use water 1–2°C hotter, and give the dripper a gentle swirl after the last pour.', why: `Sour, but it finished ${timeOffLabel(off)} (${clock}). That points to uneven extraction rather than too coarse a grind, and grinding finer would slow it down even more.`, grind: null, ratio: null };
         const m = moveGrind(-1);
-        return { kind: 'adjust', text: `${m.text}.${body === 'thin' ? ' It tasted thin too, so if it\'s still sour after that, try 1–2°C hotter water.' : ''}`, why: 'Sour usually means under-extracted.', grind: m.grind, ratio: null };
+        return { kind: 'adjust', text: `${m.text}.${body === 'thin' ? ' It tasted thin too, so if it\'s still sour after that, try 1–2°C hotter water.' : ''}`, why: `Sour usually means under-extracted.${fast ? ` The fast drawdown agrees: it finished ${timeOffLabel(off)} (${clock}).` : ''}`, grind: m.grind, ratio: null };
       }
       if (taste === 'bitter') {
+        if (fast) return { kind: 'adjust', text: 'Keep the grind, use water 1–2°C cooler, and pour more gently.', why: `Bitter, but it finished ${timeOffLabel(off)} (${clock}). Grinding coarser would make it run even faster, so lower the heat and agitation instead.`, grind: null, ratio: null };
         const m = moveGrind(1);
-        return { kind: 'adjust', text: `${m.text}.${body === 'heavy' ? ' If it\'s still harsh, try 1–2°C cooler water.' : ''}`, why: 'Bitter or harsh usually means over-extracted.', grind: m.grind, ratio: null };
+        return { kind: 'adjust', text: `${m.text}.${body === 'heavy' ? ' If it\'s still harsh, try 1–2°C cooler water.' : ''}`, why: `Bitter or harsh usually means over-extracted.${slow ? ` The slow drawdown agrees: it finished ${timeOffLabel(off)} (${clock}).` : ''}`, grind: m.grind, ratio: null };
       }
       if (body === 'thin' && ratio) {
         const r = Math.max(12, Math.round((ratio - 0.5) * 10) / 10);
@@ -3866,7 +3983,11 @@
         return { kind: 'adjust', text: `Use a lighter ratio: 1:${ratio} → 1:${r}.`, why: 'Balanced taste but heavy body: a little more water opens it up.', grind: null, ratio: r };
       }
       if ((Number(b.rating) || 0) >= 4 || !b.rating) {
-        return { kind: 'keep', text: 'Keep these settings. This is your go-to for this bean.', why: 'Balanced taste and body.', grind: null, ratio: null };
+        return { kind: 'keep', text: 'Keep these settings. This is your go-to for this bean.', why: `Balanced taste and body.${slow || fast ? ` It finished ${timeOffLabel(off)}, but taste beats the clock, so don't chase the time.` : ''}`, grind: null, ratio: null };
+      }
+      if (slow || fast) {
+        const m = moveGrind(slow ? 1 : -1);
+        return { kind: 'adjust', text: `${m.text}.`, why: `Balanced but not exciting, and it finished ${timeOffLabel(off)} (${clock}). Bringing the drawdown back to the recipe's time is the easiest thing to try first.`, grind: m.grind, ratio: null };
       }
       return { kind: 'explore', text: 'Balanced but not exciting: try a different recipe, or let the beans rest a few more days.', why: 'Extraction looks right, so the recipe or freshness is the next lever.', grind: null, ratio: null };
     }
@@ -3953,7 +4074,8 @@
       const el = document.getElementById('brew-log-meta');
       if (!el) return;
       const bits = [];
-      if (state.elapsedSeconds > 0) bits.push(`Brew time ${formatShortTime(state.elapsedSeconds)} will be saved`);
+      if (state.brewDone) bits.push(`Brew time ${formatShortTime(state.brewDone.total)} and drawdown ${formatShortTime(state.brewDone.drawdown)} will be saved`);
+      else if (state.elapsedSeconds > 0) bits.push(`Brew time ${formatShortTime(state.elapsedSeconds)} will be saved (tap Complete when the water has drained for an exact time)`);
       const roast = state.linkedRoastId && state.savedRoasts.find(r => r.id === state.linkedRoastId);
       if (roast) bits.push(`rest day ${getRestStatus(roast.roastedAt, roast.roastLevel).days}`);
       el.textContent = bits.join(' · ');
@@ -3991,7 +4113,10 @@
         grinder: prefs.grinder,
         k6Clicks: clicksInput.value.trim().slice(0, 40) || (range ? convertK6(range[0]) : profile.grind.split(' ')[0]),
         rating: state.brewRating,
-        brewSeconds: state.elapsedSeconds > 0 ? state.elapsedSeconds : null,
+        brewSeconds: state.brewDone ? state.brewDone.total : (state.elapsedSeconds > 0 ? state.elapsedSeconds : null),
+        drawdownSeconds: state.brewDone ? state.brewDone.drawdown : null,
+        targetSeconds: state.brewDone ? state.brewDone.target : null,
+        targetDrawdownSeconds: state.brewDone ? state.brewDone.targetDrawdown : null,
         notes: notesInput.value.trim().slice(0, 500),
         taste: state.brewTaste,
         body: state.brewBody,
@@ -4604,7 +4729,7 @@
     // Exports the brews currently shown (all of them unless filtered)
     function downloadBrewCSV() {
       const brews = filterAndSortBrews(state.savedBrews);
-      const header = ['Date', 'Coffee', 'Saved bean', 'Rest day', 'Recipe', 'Dose (g)', 'Water (g)', 'Ratio (1:x)', 'Grinder', 'Grind setting', 'Rating (1-5)', 'Brew time', 'Taste', 'Body', 'Flavour tags', 'Tasting notes', 'Next-time tip'];
+      const header = ['Date', 'Coffee', 'Saved bean', 'Rest day', 'Recipe', 'Dose (g)', 'Water (g)', 'Ratio (1:x)', 'Grinder', 'Grind setting', 'Rating (1-5)', 'Brew time', 'Target time', 'Drawdown', 'Taste', 'Body', 'Flavour tags', 'Tasting notes', 'Next-time tip'];
       const rows = brews.map(b => {
         const bean = b.roastId && state.savedRoasts.find(r => r.id === b.roastId);
         const t = brewTimeMs(b);
@@ -4621,6 +4746,8 @@
           b.k6Clicks ?? '',
           Number(b.rating) || '',
           b.brewSeconds ? formatShortTime(b.brewSeconds) : '',
+          b.targetSeconds ? formatShortTime(b.targetSeconds) : '',
+          b.drawdownSeconds != null && b.drawdownSeconds !== '' ? formatShortTime(b.drawdownSeconds) : '',
           b.taste || '',
           b.body || '',
           Array.isArray(b.tags) ? b.tags.join('; ') : '',
@@ -4655,7 +4782,7 @@
         v: 1, n: b.beanName || '', p: b.profileName || '', pid: b.profileId || '',
         d: Number(b.dose) || 0, w: Number(b.water) || 0, r: Number(b.ratio) || 0, g: b.grinder || 'k6', c: b.k6Clicks || '',
         s: Number(b.rating) || 0, t: b.taste || '', bo: b.body || '', tg: Array.isArray(b.tags) ? b.tags : [],
-        no: b.notes || '', bs: Number(b.brewSeconds) || 0
+        no: b.notes || '', bs: Number(b.brewSeconds) || 0, dd: Number(b.drawdownSeconds) || 0
       };
       if (recipe) {
         const { isCustom, updatedAt, ...rest } = recipe;
@@ -4702,7 +4829,7 @@
         dose: num(d.d, 5, 100), water: num(d.w, 30, 2500), ratio: num(d.r, 8, 25), grinder: GRINDERS[d.g] ? d.g : 'k6', k6Clicks: str(String(d.c ?? ''), 40),
         rating: Math.round(num(d.s, 0, 5)), taste: TASTE_OPTIONS.some(([id]) => id === d.t) ? d.t : '', body: BODY_OPTIONS.some(([id]) => id === d.bo) ? d.bo : '',
         tags: Array.isArray(d.tg) ? d.tg.filter(t => typeof t === 'string').slice(0, 15).map(t => t.slice(0, 24)) : [],
-        notes: str(d.no, 500), brewSeconds: num(d.bs, 0, 3600), recipe: null
+        notes: str(d.no, 500), brewSeconds: num(d.bs, 0, 3600), drawdownSeconds: num(d.dd, 0, 3600), recipe: null
       };
       const rc = d.rc;
       if (rc && typeof rc === 'object' && typeof rc.id === 'string' && typeof rc.name === 'string' && Array.isArray(rc.steps) && rc.steps.length && rc.steps.length <= 12 &&
@@ -4738,7 +4865,7 @@
         row('Recipe', escapeHTML(b.profileName || '—')),
         b.dose ? row('Coffee → water', `${escapeHTML(fmtWeight(b.dose))} → ${escapeHTML(fmtWeight(b.water || Math.round(b.dose * (b.ratio || 16))))} (1:${escapeHTML(b.ratio)})`) : '',
         b.k6Clicks ? row('Grind', `${escapeHTML(theirGrinder.name)} ${escapeHTML(b.k6Clicks)}${mine ? `<br><span class="text-crema-700 dark:text-crema-400">≈ ${escapeHTML(mine)} on your ${escapeHTML(getGrinder().name)}</span>` : ''}`) : '',
-        b.brewSeconds ? row('Brew time', formatShortTime(b.brewSeconds)) : '',
+        b.brewSeconds ? row('Brew time', formatShortTime(b.brewSeconds) + (b.drawdownSeconds ? ` (drawdown ${formatShortTime(b.drawdownSeconds)})` : '')) : '',
         b.rating ? row('Their rating', '★'.repeat(b.rating)) : '',
         (b.taste || b.body) ? row('Taste', escapeHTML([b.taste, b.body && `${b.body} body`].filter(Boolean).join(' · '))) : '',
         b.tags.length ? `<div class="flex flex-wrap gap-1 pt-1">${b.tags.map(t => `<span class="px-2 py-0.5 rounded-full text-[11px] bg-crema-500/10 border border-crema-500/30">${escapeHTML(t)}</span>`).join('')}</div>` : '',
@@ -4834,7 +4961,7 @@
         ['Water', fmtWeight(Number(b.water) || Math.round((Number(b.dose) || 0) * (Number(b.ratio) || 16)))],
         ['Ratio', `1:${b.ratio}`],
         ['Grind', `${GRINDERS[b.grinder]?.name || 'Kingrinder K6'} ${b.k6Clicks || '—'}`],
-        b.brewSeconds ? ['Time', formatShortTime(b.brewSeconds)] : null,
+        b.brewSeconds ? ['Time', formatShortTime(b.brewSeconds) + (b.drawdownSeconds ? ` · drawdown ${formatShortTime(b.drawdownSeconds)}` : '')] : null,
         (b.taste || b.body) ? ['Taste', [b.taste, b.body && `${b.body} body`].filter(Boolean).join(' · ')] : null
       ].filter(Boolean);
       rows.forEach(([k, v]) => {
@@ -5086,6 +5213,7 @@
             </div>
             ${starsHTML(b.rating)}
             <div class="text-xs font-mono text-espresso-700/80 dark:text-parchment-300/80">${escapeHTML(b.profileName)} • ${escapeHTML(fmtWeight(Number(b.dose) || 0))} → ${escapeHTML(fmtWeight(Number(b.water) || 0))} (1:${escapeHTML(b.ratio)})</div>
+            ${brewTimeLine(b)}
             ${roast ? `<div class="text-[11px] font-mono inline-flex items-center gap-1"><i data-lucide="link" class="w-3 h-3 text-crema-500"></i> ${escapeHTML(roast.title)} · rest day ${restDay}</div>` : ''}
             ${(b.taste || b.body) ? `<div class="text-[11px] font-mono text-espresso-700/80 dark:text-parchment-300/80">${[b.taste && `Taste: ${escapeHTML(b.taste)}`, b.body && `Body: ${escapeHTML(b.body)}`].filter(Boolean).join(' · ')}</div>` : ''}
             ${Array.isArray(b.tags) && b.tags.length ? `<div class="flex flex-wrap gap-1">${b.tags.map(t => `<span class="px-2 py-0.5 rounded-full text-[11px] bg-crema-500/10 border border-crema-500/30">${escapeHTML(t)}</span>`).join('')}</div>` : ''}
@@ -5193,6 +5321,7 @@
           field('ee-b-roast', 'Bean used', `<select id="ee-b-roast" class="INP"><option value="">Not from a saved bean</option>${options(state.savedRoasts.map(r => ({ id: r.id, label: r.title })), item.roastId)}</select>`, true),
           field('ee-b-grind', `Grind (${escapeHTML(GRINDERS[item.grinder]?.name || 'Kingrinder K6')})`, text('ee-b-grind', item.k6Clicks, 'maxlength="40"')),
           field('ee-b-time', 'Brew time (m:ss)', text('ee-b-time', item.brewSeconds ? formatShortTime(item.brewSeconds) : '', 'inputmode="numeric" placeholder="e.g. 3:05"')),
+          field('ee-b-drawdown', 'Drawdown (m:ss)', text('ee-b-drawdown', item.drawdownSeconds != null && item.drawdownSeconds !== '' ? formatShortTime(item.drawdownSeconds) : '', 'inputmode="numeric" placeholder="e.g. 0:55"')),
           field('ee-b-rating', 'Rating', `<select id="ee-b-rating" class="INP">${[0, 1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === (Number(item.rating) || 0) ? 'selected' : ''}>${n ? '★'.repeat(n) : 'No rating'}</option>`).join('')}</select>`),
           field('ee-b-taste', 'Taste', `<select id="ee-b-taste" class="INP"><option value="">Not noted</option>${options(TASTE_OPTIONS.map(([id, label]) => ({ id, label })), item.taste)}</select>`),
           field('ee-b-body', 'Body', `<select id="ee-b-body" class="INP"><option value="">Not noted</option>${options(BODY_OPTIONS.map(([id, label]) => ({ id, label })), item.body)}</select>`),
@@ -5313,7 +5442,14 @@
           brewSeconds = parseTimeInput(timeText);
           if (brewSeconds === null) return showError('Brew time should look like 3:05.');
         }
+        const ddText = val('ee-b-drawdown').trim();
+        let drawdownSeconds = null;
+        if (ddText) {
+          drawdownSeconds = parseTimeInput(ddText);
+          if (drawdownSeconds === null) return showError('Drawdown should look like 0:55.');
+        }
         Object.assign(item, {
+          drawdownSeconds,
           beanName: val('ee-b-bean').trim().slice(0, 120) || item.beanName,
           roastId: val('ee-b-roast'),
           k6Clicks: val('ee-b-grind').trim().slice(0, 40),

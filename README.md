@@ -22,6 +22,8 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   (7 g/s by default, changeable in **Settings → Preferences → Pour speed**). While you pour it counts down and
   shows what the scale should read, and buzzes when the pour's time is up. If a pour needs more time than the
   recipe allows, the later pours move back.
+- **Complete button:** tap it when the water has drained. BrewLab records the total time and the drawdown, and
+  compares them with the recipe's target.
 - **Hands-free view:** a big, high-contrast timer. Turn your phone sideways while brewing to open it, and switch
   on spoken pour prompts in Settings.
 - **Picks up where you left off:** your last recipe, dose, ratio and linked bean come back when you reopen
@@ -30,8 +32,9 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 **Dialling in each bean**
 
 - **Taste and flavour tags:** mark each brew sour, balanced or bitter, thin or heavy, and tag flavours.
-- **Next-time tips:** after each brew BrewLab suggests one change (grind finer or coarser on your grinder, or
-  a ratio change) and can apply it for you.
+- **Next-time tips:** after each brew BrewLab suggests one change (grind finer or coarser on your grinder, a
+  ratio change, or water temperature) and can apply it for you. It weighs the taste and the drawdown time together:
+  when they agree the advice is firmer, and when they disagree it suggests a fix other than the grind.
 - **Each bean remembers its best recipe:** pick a bean and its highest-rated brew loads, with its tip applied.
 - **Bean page:** stock left, ready-to-brew date, go-to recipe, taste and tag tallies, cost per cup and a
   dial-in chart for that bean.
