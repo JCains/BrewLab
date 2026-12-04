@@ -1,7 +1,7 @@
 {
   "name": "brewlab",
   "version": "1.0.0",
-  "description": "Pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal. Works offline.",
+  "description": "Pour-over brew calculator and timer, fluid bed roaster (SR900, SR800) companion and coffee journal. Works offline.",
   "license": "MIT",
   "private": true,
   "type": "module",

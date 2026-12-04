@@ -1,7 +1,7 @@
 {
   "name": "BrewLab — Pour-Over & SR900",
   "short_name": "BrewLab",
-  "description": "Pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal.",
+  "description": "Pour-over brew calculator and timer, fluid bed roaster (SR900, SR800) companion and coffee journal.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

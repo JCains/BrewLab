@@ -1,6 +1,6 @@
 # BrewLab
 
-A free, open-source pour-over brew calculator and timer, Fresh Roast SR900 roast companion and coffee journal.
+A free, open-source pour-over brew calculator and timer, fluid bed roaster (SR900, SR800) companion and coffee journal.
 
 **[Open BrewLab →](https://jcains.github.io/BrewLab/)** (works on iPhone, Android and computers; nothing to install)
 
@@ -12,7 +12,7 @@ A free, open-source pour-over brew calculator and timer, Fresh Roast SR900 roast
 <p align="center">
   <img src="docs/screenshots/compare.jpg" width="200" alt="Two brews compared side by side, with what changed highlighted" />
   <img src="docs/screenshots/recipes.jpg" width="200" alt="Recipe picker filtered by origin and roast level" />
-  <img src="docs/screenshots/roaster.jpg" width="200" alt="Fresh Roast SR900 roast profiles with cup ratings" />
+  <img src="docs/screenshots/roaster.jpg" width="200" alt="Fluid bed roaster (SR900, SR800) roast profiles with cup ratings" />
 </p>
 
 BrewLab is a single web page with no server, no account and no tracking. Everything you save stays in your own
@@ -64,7 +64,7 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   with a "roast by" date that allows for resting.
 - **Freezer:** mark a bag as frozen and its rest days pause until you thaw it.
 
-**Home roasting (Fresh Roast SR900)**
+**Home roasting (fluid bed roaster: SR900, SR800)**
 
 - **Roast companion:** Fan/Power profiles with a live roast clock, first-crack and DTR tracking, and
   weight-loss calculation. You can add your own profiles.
