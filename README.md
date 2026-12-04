@@ -18,6 +18,8 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   defaults. Run it again from **Settings**.
 - **Pour-over calculator:** pick your bean's origin and roast level to get matching community recipes, then set
   your dose and ratio to get exact bloom and pour targets. You can also add your own recipes.
+- **Iced coffee mode:** flash-brew any recipe. BrewLab puts 30–50% of the water in the server as ice, shrinks the
+  pours to match and tells you how much finer to grind.
 - **Live brew timer:** chimes, vibration and full-screen alerts at each pour. Every pour is paced at your pour speed
   (7 g/s by default, changeable in **Settings → Preferences → Pour speed**). While you pour it counts down and
   shows what the scale should read, and buzzes when the pour's time is up. If a pour needs more time than the
@@ -39,8 +41,15 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Bean page:** stock left, ready-to-brew date, go-to recipe, taste and tag tallies, cost per cup and a
   dial-in chart for that bean.
 - **Dial-in chart:** rating against grind setting or rest day, with a table view.
+- **Compare two brews:** side by side, with what changed highlighted and a one-line summary.
+- **Water tracking:** log the water you used (and its ppm); Insights shows whether one water rates better.
+- **Refractometer support (optional):** enter a TDS reading to get extraction yield, plotted on a strength vs
+  extraction chart with the classic target box. Turn it on in **Settings**.
 - **Bean inventory:** bags you buy (with price and a photo) and batches you roast. Each brew takes its dose out,
   and you get a reminder when a bean has rested enough to brew.
+- **Low-stock forecast:** warns when a bean is running low and how long your beans last at your brewing pace,
+  with a "roast by" date that allows for resting.
+- **Freezer:** mark a bag as frozen and its rest days pause until you thaw it.
 
 **Home roasting (Fresh Roast SR900)**
 
