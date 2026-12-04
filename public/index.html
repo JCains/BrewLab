@@ -4047,7 +4047,10 @@
       calculateRoastMetrics();
       flashFeedback('roast-save-feedback', ok ? 'Saved to Journal!' : 'Saved for this visit only (storage unavailable)');
       renderBrewBatchSelect();
+      coachSelectId = entry.id;
       renderRoasterData();
+      const coachAction = { label: 'See v2', run: () => document.getElementById('coach-card').scrollIntoView({ behavior: 'smooth', block: 'start' }) };
+      showToast(`Saved <strong>${escapeHTML(entry.title)}</strong>${entry.roastScale ? ` (${escapeHTML(roastScaleName(entry.roastScale))})` : ''}. The Profile Coach now has a v2 suggestion for it.`, coachAction, 10000);
       if (green) {
         const st = greenStock(green);
         if (st.left <= 0) showToast(`That was the last of your <strong>${escapeHTML(green.name)}</strong> green coffee.`);
@@ -6991,7 +6994,12 @@
         calculateRoastMetrics(true);
         filled = ` Drop Temp in the roast log is set to ${escapeHTML(fmtRoastTemp(ex.maxTempF))} from the summary.`;
       }
-      showToast(`Imported <strong>${escapeHTML(preset.name)}</strong>. Roast with it here, or copy it as a v2 to try a change.${filled}`);
+      if (ex && ex.kind === 'summary') {
+        const log = document.getElementById('green-weight-input');
+        showToast(`Imported <strong>${escapeHTML(preset.name)}</strong>, the levels you actually used.${filled} <strong>Next:</strong> fill in the weights, first crack and drop below and tap Save to Journal. The Profile Coach then suggests a v2.`, { label: 'Go', run: () => { log.scrollIntoView({ behavior: 'smooth', block: 'center' }); log.focus({ preventScroll: true }); } }, 15000);
+      } else {
+        showToast(`Imported <strong>${escapeHTML(preset.name)}</strong>. After you roast with it, log the batch below and the Profile Coach suggests a v2.${filled}`);
+      }
     }
 
 
@@ -7019,6 +7027,7 @@
     }
     const LEVEL_TO_SCALE = { nordic: 'city', light: 'city-plus', medium: 'full-city', dark: 'full-city-plus' };
     let coachTargetPicked = false;
+    let coachSelectId = '';
     let coachLast = null;
 
     function coachSuggest(batch, target) {
@@ -7113,7 +7122,8 @@
         out.innerHTML = `<p class="${sub}">Log a roast below (import its summary screenshot first, then save the batch with its weights, first crack, drop and drop temperature). The coach then suggests what to change next time.</p>`;
         return;
       }
-      const keep = batchSel.value;
+      const keep = coachSelectId || batchSel.value;
+      coachSelectId = '';
       batchSel.innerHTML = batches.map(r => `<option value="${escapeHTML(r.id)}">${escapeHTML(r.title)} · ${escapeHTML(new Date(r.roastedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}${r.roastScale ? ` · ${escapeHTML(roastScaleName(r.roastScale))}` : ''}</option>`).join('');
       batchSel.value = batches.some(r => r.id === keep) ? keep : batches[0].id;
       const batch = batches.find(r => r.id === batchSel.value);
