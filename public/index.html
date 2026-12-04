@@ -6863,7 +6863,7 @@
     const profileImport = { parsed: null, fileName: '' };
     function openProfileImport() {
       profileImport.parsed = null;
-      profileImport.editable = false;
+      profileImport.editable = false; profileImport.manual = false;
       profileImport.cells = null;
       profileImport.extras = null;
       document.getElementById('pi-table-note').classList.add('hidden');
@@ -6902,7 +6902,7 @@
         return;
       }
       err.classList.add('hidden');
-      profileImport.editable = false;
+      profileImport.editable = false; profileImport.manual = false;
       profileImport.cells = null;
       profileImport.extras = null;
       document.getElementById('pi-table-note').classList.add('hidden');
@@ -7322,13 +7322,17 @@
         })))));
         return out;
       };
-      const hasHeader = ws => ws.some(w => /^(motor|heater)$/i.test(w.t)) || (ws.some(w => /^heat$/i.test(w.t)) && ws.some(w => /^fan$/i.test(w.t)));
+      // Header words may come back with stray punctuation ("HEAT:", "|Fan")
+      const hw = t => t.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, '');
+      const hasHeader = ws => ws.some(w => /^(motor|heater)$/i.test(hw(w.t))) || (ws.some(w => /^heat$/i.test(hw(w.t))) && ws.some(w => /^fan$/i.test(hw(w.t))));
       // Coloured headers read best from the original; light-on-dark digits from the cleaned-up copy
       let words = await readWords(src.raw);
       if (!hasHeader(words)) words = await readWords(src);
+
       const find = re => words.filter(w => re.test(w.t));
-      const motor = find(/^motor$/i)[0], heater = find(/^heater$/i)[0];
-      const heatH = find(/^heat$/i)[0], fanH = find(/^fan$/i)[0];
+      const findH = re => words.filter(w => re.test(hw(w.t)));
+      const motor = findH(/^motor$/i)[0], heater = findH(/^heater$/i)[0];
+      const heatH = findH(/^heat$/i)[0], fanH = findH(/^fan$/i)[0];
       let kind, fanX, heatX, headY, rowWords;
       if (motor && heater) {
         kind = 'profile'; fanX = motor.x; heatX = heater.x; headY = Math.max(motor.y, heater.y);
@@ -7343,7 +7347,9 @@
         rowWords = words.filter(w => w.y > headY + 10 && Math.abs(w.x - minX) < Math.abs(fanX - heatX) / 2)
           .map(w => ({ y: w.y, n: /^\d{1,2}$/.test(w.t) ? Number(w.t) : NaN }));
       } else {
-        throw new Error("Couldn't find the table in that screenshot. Use the roaster app's profile screen (Time / Motor / Heater) or its roast summary (Minute / Heat / Fan), with the whole table showing.");
+        const e = new Error("Couldn't find the table in that screenshot.");
+        e.noTable = true;
+        throw e;
       }
       rowWords.sort((a, b) => a.y - b.y);
       // Fit row positions: y = y0 + step * minute, from the rows whose number was read
@@ -7355,8 +7361,8 @@
         y0 = my - step * mx;
       } else if (rowWords.length >= 2) {
         step = (rowWords[rowWords.length - 1].y - rowWords[0].y) / (rowWords.length - 1); y0 = rowWords[0].y;
-      } else throw new Error("Couldn't find the minute rows in that screenshot.");
-      if (!(step > 8)) throw new Error("Couldn't line up the table rows in that screenshot.");
+      } else throw Object.assign(new Error("Couldn't find the minute rows in that screenshot."), { noTable: true });
+      if (!(step > 8)) throw Object.assign(new Error("Couldn't line up the table rows in that screenshot."), { noTable: true });
       const lastY = rowWords[rowWords.length - 1].y;
       const rows = Math.min(30, Math.round((lastY - y0) / step) + 1);
       const colGap = Math.abs(fanX - heatX);
@@ -7435,7 +7441,7 @@
       try {
         const res = await readRoasterScreenshot(file, progress);
         status.classList.add('hidden');
-        profileImport.editable = true;
+        profileImport.editable = true; profileImport.manual = false;
         profileImport.cells = res.cells;
         profileImport.low = new Set(res.low);
         profileImport.extras = res.extras;
@@ -7451,16 +7457,44 @@
         renderProfileImport();
       } catch (e) {
         status.classList.add('hidden');
+        if (e && e.noTable) { startManualImport(file); return; }
         err.textContent = e.message || "Couldn't read that screenshot.";
         err.classList.remove('hidden');
       }
+    }
+
+    // The table couldn't be found: let the user type the levels from the screenshot instead
+    function startManualImport(file) {
+      const n = 12;
+      profileImport.editable = true;
+      profileImport.manual = true;
+      profileImport.cells = { fan: Array(n).fill(''), heat: Array(n).fill('') };
+      profileImport.low = new Set();
+      profileImport.extras = { kind: 'summary' };
+      profileImport.fileName = '';
+      document.getElementById('pi-image-label').textContent = (file && file.name) || 'Screenshot';
+      document.getElementById('pi-step').value = '60';
+      const when = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      document.getElementById('pi-name').value = `Roast ${when} (as roasted)`;
+      document.getElementById('pi-fc').value = '';
+      document.getElementById('pi-drop').value = '';
+      document.getElementById('pi-details').classList.remove('hidden');
+      reparseEditableImport();
+      renderProfileImport();
+      const err = document.getElementById('pi-error');
+      err.textContent = "Couldn't read the table in that screenshot, so type it in instead: the fan and heat for each minute from the roast summary (or the profile's Motor and Heater). Leave heat blank from the minute cooling starts.";
+      err.classList.remove('hidden');
+      const first = document.querySelector('#pi-table input[data-k="fan"][data-i="0"]');
+      if (first) first.focus();
     }
 
     function reparseEditableImport() {
       const c = profileImport.cells;
       const err = document.getElementById('pi-error');
       try {
-        profileImport.parsed = parseRoasterAppProfile(`FAN,${c.fan.join(',')}\nHEATER,${c.heat.join(',')}`);
+        // Typed by hand: cooling minutes left blank cool at full fan
+        const fan = profileImport.manual ? c.fan.map((f, i) => (f === '' && c.heat[i] === '' ? '9' : f)) : c.fan;
+        profileImport.parsed = parseRoasterAppProfile(`FAN,${fan.join(',')}\nHEATER,${c.heat.join(',')}`);
         err.classList.add('hidden');
         document.getElementById('pi-save').disabled = false;
       } catch (e) {
@@ -7487,7 +7521,7 @@
         </tbody>
 `;
       const note = document.getElementById('pi-table-note');
-      note.textContent = `Read from your screenshot: check it against the picture and tap any cell to fix it.${profileImport.low.size ? ' Highlighted cells were hard to read.' : ''} "-" is heater off (cooling), "x" is an unused slot.`;
+      note.textContent = profileImport.manual ? 'Type one digit (1–9) per box. Blank heat means the heater is off and the beans are cooling.' : `Read from your screenshot: check it against the picture and tap any cell to fix it.${profileImport.low.size ? ' Highlighted cells were hard to read.' : ''} "-" is heater off (cooling), "x" is an unused slot.`;
       note.classList.remove('hidden');
     }
     function editImportCell(el) {
@@ -7496,6 +7530,8 @@
       profileImport.low.delete(`${el.dataset.k}:${el.dataset.i}`);
       el.classList.remove('border-amber-500', 'bg-amber-100', 'dark:bg-amber-500/20');
       reparseEditableImport();
+      const heating = profileImport.parsed ? profileImport.parsed.heating : -1;
+      document.querySelectorAll('#pi-table .pi-cell').forEach(inp => inp.parentElement.classList.toggle('bg-sky-500/10', heating >= 0 && Number(inp.dataset.i) >= heating));
       updateProfileImportSummary();
     }
 
