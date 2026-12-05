@@ -4721,6 +4721,7 @@
       document.getElementById('brew-bev').value = '';
       updateEyPreview();
       flashFeedback('brew-log-feedback', ok ? 'Brew Saved!' : 'Saved for this visit only');
+      showToast(entry.rating >= 4 ? `Saved. ${entry.rating}★: worth keeping as a recipe card?` : 'Brew saved. Want to keep this one as a recipe card?', { label: 'Save as recipe', run: () => openRecipeFromBrew(entry.id) }, 9000);
     }
 
     // "Brew it" from the SR900 tab: uses the batch you just saved (so the brew
@@ -6082,6 +6083,7 @@
             ${suggestNextBrew(b) ? `<div class="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-xs space-y-1.5">${nextTipHTML(b, true)}</div>` : ''}
             <div class="flex flex-wrap gap-2 mt-1">
               <button onclick="brewAgain('${id}')" class="${btnSm}"><i data-lucide="repeat" class="w-3.5 h-3.5 text-crema-500"></i> Brew again</button>
+              ${state.customRecipes.some(r => r.fromBrewId === b.id) ? '' : `<button onclick="openRecipeFromBrew('${id}')" class="${btnSm}" aria-label="Save this brew as a recipe card"><i data-lucide="bookmark-plus" class="w-3.5 h-3.5 text-crema-500"></i> Save as recipe</button>`}
               ${IS_FILE ? '' : `<button onclick="shareBrew('${id}')" class="${btnSm}" aria-label="Share a link to this brew"><i data-lucide="share-2" class="w-3.5 h-3.5 text-crema-500"></i> Share</button>`}
               <button onclick="shareBrewImage('${id}')" class="${btnSm}" aria-label="Make an image card of this brew"><i data-lucide="image" class="w-3.5 h-3.5 text-crema-500"></i> Image</button>
               ${state.savedBrews.length > 1 ? `<button onclick="pickCompare('${id}')" class="${btnSm} ${picked ? 'border-crema-500 text-crema-700 dark:text-crema-400' : ''}" aria-pressed="${picked}"><i data-lucide="columns-2" class="w-3.5 h-3.5 text-crema-500"></i> ${picked ? 'Picked: cancel' : compareFirst ? 'Compare with this' : 'Compare'}</button>` : ''}
@@ -6888,9 +6890,44 @@
       refreshIcons(row);
     }
 
-    function openRecipeModal(editId) {
+    let recipeFromBrewId = '';
+    // Grinder setting (in the grinder the brew was logged with) back to K6 clicks
+    function grindToK6(n, grinderId) {
+      const g = GRINDERS[grinderId] || GRINDERS.k6;
+      return K6_FINE + (n - g.fine) / (g.coarse - g.fine) * (K6_COARSE - K6_FINE);
+    }
+    // A finished brew becomes a recipe card: its recipe's pours, with the ratio, grind and time you actually used
+    function openRecipeFromBrew(brewId) {
+      const b = state.savedBrews.find(x => x.id === brewId);
+      if (!b) return;
+      const base = getAllProfiles().find(p => p.id === b.profileId) || getAllProfiles().find(p => p.name === b.profileName) || getActiveProfile();
+      openRecipeModal('', base);
+      recipeFromBrewId = b.id;
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
+      document.getElementById('rc-title').textContent = 'Save Brew as a Recipe';
+      const bean = b.beanName && b.beanName !== 'Daily Pour-Over' ? b.beanName : '';
+      set('rc-name', (bean ? `${bean} · ${base.name}` : `My ${base.name}`).slice(0, 80));
+      set('rc-brewer', base.brewer);
+      set('rc-ratio', b.ratio);
+      const n = grindNumber(b);
+      if (n != null) {
+        const k = Math.round(grindToK6(n, b.grinder || 'k6'));
+        if (k >= 50 && k <= 140) { set('rc-k6-min', k - 2); set('rc-k6-max', k + 2); }
+      }
+      // The time it really took, when it was timed
+      const lastPour = Math.max(0, ...base.steps.map(x => x.timeSec));
+      if (b.brewSeconds >= 60 && b.brewSeconds <= 600 && b.brewSeconds > lastPour + 20) set('rc-total', formatShortTime(b.brewSeconds));
+      const roast = b.roastId && state.savedRoasts.find(r => r.id === b.roastId);
+      if (roast && roast.roastLevel) document.querySelectorAll('#rc-roasts input').forEach(i => { if (i.value === roast.roastLevel) i.checked = true; });
+      const bits = [b.rating ? `${b.rating}★` : '', b.taste, b.body ? `${b.body} body` : '', ...(b.tags || [])].filter(Boolean).join(', ');
+      set('rc-notes', [`From my brew on ${b.brewedAt}${bits ? ` (${bits})` : ''}: ${b.dose}g to ${b.water}g, grind ${b.k6Clicks || '?'} on the ${(GRINDERS[b.grinder] || GRINDERS.k6).short}.`, b.notes].filter(Boolean).join(' ').slice(0, 300));
+      document.getElementById('rc-name').select();
+    }
+
+    function openRecipeModal(editId, baseProfile) {
+      recipeFromBrewId = '';
       const recipe = editId ? state.customRecipes.find(r => r.id === editId) : null;
-      const base = recipe || getActiveProfile();
+      const base = recipe || baseProfile || getActiveProfile();
       document.getElementById('rc-edit-id').value = recipe ? recipe.id : '';
       document.getElementById('rc-title').textContent = recipe ? 'Edit Recipe' : 'New Pour-Over Recipe';
       document.getElementById('rc-save-btn').textContent = recipe ? 'Save Changes' : 'Save Recipe';
@@ -6988,6 +7025,9 @@
           ...pours
         ]
       });
+      if (!existing && recipeFromBrewId) recipe.fromBrewId = recipeFromBrewId;
+      const fromBrew = !existing && recipeFromBrewId;
+      recipeFromBrewId = '';
       touchItem('recipe', recipe);
       if (!existing) state.customRecipes.push(recipe);
       persistData();
@@ -6995,6 +7035,10 @@
       selectProfile(recipe.id);
       renderFilterPills();
       renderProfileCards();
+      if (fromBrew) {
+        if (state.activeTab === 'journal') renderJournalView();
+        showToast(`Saved <strong>${escapeHTML(recipe.name)}</strong> to your recipe cards and selected it.`, { label: 'Show it', run: () => { switchTab('pourover'); switchStep('brew', 'recipe', true); } }, 8000);
+      }
     }
 
     function deleteRecipe(recipeId) {
