@@ -3179,7 +3179,8 @@
     function liveBarItem(kind) {
       if (kind === 'brew') {
         const active = state.timerRunning || state.elapsedSeconds > 0;
-        if (!active || (state.activeTab === 'pourover' && cardInView.brew)) return null;
+        // A completed brew has nothing left to time, so the bar goes away
+        if (!active || state.brewDone || (state.activeTab === 'pourover' && cardInView.brew)) return null;
         const profile = getActiveProfile();
         const ratio = state.customRatio !== null ? state.customRatio : profile.defaultRatio;
         const done = state.elapsedSeconds >= computeBrewSchedule(profile, state.coffeeDose, ratio).totalSeconds;
@@ -4721,6 +4722,8 @@
       document.getElementById('brew-bev').value = '';
       updateEyPreview();
       flashFeedback('brew-log-feedback', ok ? 'Brew Saved!' : 'Saved for this visit only');
+      // A finished brew that's now logged: put the timer back to ready for the next one
+      if (!state.timerRunning && state.elapsedSeconds > 0) resetTimer();
       showToast(entry.rating >= 4 ? `Saved. ${entry.rating}★: worth keeping as a recipe card?` : 'Brew saved. Want to keep this one as a recipe card?', { label: 'Save as recipe', run: () => openRecipeFromBrew(entry.id) }, 9000);
     }
 
