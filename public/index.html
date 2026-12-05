@@ -291,12 +291,15 @@
       </nav>
       <div id="bpanel-recipe" role="tabpanel" aria-labelledby="bstep-recipe" data-group="brew" data-step="recipe" class="rpanel space-y-6 hidden">
       <!-- Bought beans: add the bag from a photo or screenshot for a starting brew -->
-      <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-crema-500/10 border border-crema-500/30">
+      <div class="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-crema-500/10 border border-crema-500/30">
         <div class="min-w-0 text-xs">
           <p class="font-semibold text-sm">Bought a bag of beans?</p>
           <p class="text-espresso-700/80 dark:text-parchment-300/80">Add it from a photo or screenshot of the bag or shop page, and BrewLab makes a starting brew recipe for it.</p>
         </div>
         <button onclick="openEditEntryModal('bag')" class="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl text-xs font-semibold bg-crema-500 hover:bg-crema-600 text-white"><i data-lucide="plus-circle" class="w-4 h-4"></i> Add a bag</button>
+        <label class="w-full flex items-center gap-2 text-xs font-semibold"><span class="shrink-0">My brewer</span>
+          <select id="bag-card-brewer" onchange="setPreference('brewer', this.value)" class="min-w-0 flex-1 px-2 py-2 rounded-lg text-xs bg-white dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
+        </label>
       </div>
       <!-- Top Filter Matrix: Origin Region & Roast Level -->
       <div class="bg-white dark:bg-espresso-900 rounded-2xl p-5 border border-parchment-200 dark:border-espresso-800 shadow-sm space-y-5">
@@ -1717,6 +1720,11 @@
           <h4 id="prefs-heading" class="font-semibold text-sm">Preferences</h4>
         </div>
         <div>
+          <label for="pref-brewer" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Your brewer</label>
+          <select id="pref-brewer" onchange="setPreference('brewer', this.value)" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500"></select>
+          <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80 mt-1">Starting brew recipes are written for this brewer: grind, pours and timing change with how it drains.</p>
+        </div>
+        <div>
           <label for="pref-grinder" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Your grinder</label>
           <select id="pref-grinder" onchange="setPreference('grinder', this.value)" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500"></select>
           <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80 mt-1">Grind settings are converted from the Kingrinder K6 recipes — treat them as a starting point and adjust by taste.</p>
@@ -2353,6 +2361,7 @@
       // Kettle pour speed in grams per second (0 = don't pace pours)
       pourRate: Number(loadPref('brewlab-pour-rate', '7')) || 0,
       bloomPour: Number(loadPref('brewlab-bloom-pour', '0')) || 0,
+      brewer: loadPref('brewlab-brewer', 'cone'),
       // Iced / flash brew: part of the water goes into the server as ice
       iced: loadPref('brewlab-iced', 'off'),
       refractometer: loadPref('brewlab-refractometer', 'off'),
@@ -2452,7 +2461,7 @@
     }
 
     function setPreference(name, value) {
-      const keys = { grinder: 'brewlab-grinder', tempUnit: 'brewlab-temp-unit', weightUnit: 'brewlab-weight-unit', flashAlerts: 'brewlab-flash-alerts', pourRate: 'brewlab-pour-rate', bloomPour: 'brewlab-bloom-pour', speakPrompts: 'brewlab-speak', currency: 'brewlab-currency', refractometer: 'brewlab-refractometer' };
+      const keys = { grinder: 'brewlab-grinder', tempUnit: 'brewlab-temp-unit', weightUnit: 'brewlab-weight-unit', flashAlerts: 'brewlab-flash-alerts', pourRate: 'brewlab-pour-rate', bloomPour: 'brewlab-bloom-pour', brewer: 'brewlab-brewer', speakPrompts: 'brewlab-speak', currency: 'brewlab-currency', refractometer: 'brewlab-refractometer' };
       if (!(name in keys)) return;
       if (name === 'pourRate') value = Number(value) || 0;
       if (name === 'bloomPour') value = Math.max(0, Math.min(60, Math.round(Number(value) || 0)));
@@ -2471,6 +2480,7 @@
       renderJournalView();
       if (name === 'currency' && beanPage.id) renderBeanPage();
       if (name === 'refractometer') applyRefractometerUI();
+      if (name === 'brewer') { fillBrewerSelects(); const ex = document.getElementById('roast-brew-tip'); if (ex) renderRoastBrewTip(getActiveProfile(), state.customRatio || getActiveProfile().defaultRatio); }
     }
 
     function applyUnitLabels() {
@@ -4905,7 +4915,7 @@
           <li><strong>Agitation:</strong> ${escapeHTML(tip.agit)}</li>
         </ul>
         <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">A starting point for the roast level, ${isBag(batch) ? 'from the roast level on the bag' : 'from drop temperature and weight loss'}. Let the taste tags steer you after the first cup.</p>
-        ${(() => { const g = isBag(batch) ? bagAsGreen(batch) : batch.greenId && state.savedGreens.find(x => x.id === batch.greenId); if (!g) return ''; const s = generateStartBrew(g, tip.scale); return `<p class="text-[11px]"><strong>${escapeHTML(g.name)}:</strong> ${escapeHTML(s.why.slice(1).join(' '))}</p>`; })()}
+        ${(() => { const g = isBag(batch) ? bagAsGreen(batch) : batch.greenId && state.savedGreens.find(x => x.id === batch.greenId); if (!g) return ''; const s = adaptForBrewer(generateStartBrew(g, tip.scale), prefs.brewer); return `<p class="text-[11px]"><strong>${escapeHTML(g.name)}:</strong> ${escapeHTML(s.why.slice(1).join(' '))}</p>`; })()}
         <div class="flex flex-wrap gap-2">
         ${ratioMatch ? '' : `<button onclick="useRoastBrewRatio()" class="min-h-[36px] px-3 rounded-lg bg-crema-500 hover:bg-crema-600 text-white font-semibold">Use 1:${tip.ratio}</button>`}
         ${isBag(batch) && profile.fromBagId !== batch.id ? `<button onclick="makeStartBrewForBag('${batch.id}')" class="min-h-[36px] px-3 rounded-lg border border-crema-500/40 text-crema-700 dark:text-crema-400 font-semibold hover:bg-crema-500/10">Starting brew for this bag</button>` : ''}
@@ -8043,6 +8053,60 @@
     // Built from common pour-over advice: lighter and denser beans want hotter water,
     // a finer grind and more agitation; naturals, anaerobics, wet-hulled, decaf and
     // darker roasts extract faster, so cooler water, a coarser grind and gentler pours.
+    // Brewers, by how they drain (generic names; the recipe cards' own brewer names stay as written)
+    const BREWERS = {
+      cone: { name: 'Cone dripper (one large hole)', short: 'cone' },
+      'cone-slow': { name: 'Cone dripper with small holes (slower)', short: 'slow cone' },
+      flat: { name: 'Flat-bottom dripper', short: 'flat-bottom' },
+      thick: { name: 'Thick-filter glass carafe', short: 'thick filter' },
+      switch: { name: 'Valve dripper (steep, then drain)', short: 'valve / immersion' }
+    };
+    function fillBrewerSelects() {
+      const opts = Object.entries(BREWERS).map(([id, b]) => `<option value="${id}">${escapeHTML(b.name)}</option>`).join('');
+      ['pref-brewer', 'bag-card-brewer'].forEach(id => { const el = document.getElementById(id); if (el) { el.innerHTML = opts; el.value = BREWERS[prefs.brewer] ? prefs.brewer : 'cone'; } });
+    }
+    // Changes a starting brew for the brewer: grind, pours and timing follow how it drains
+    function adaptForBrewer(s, brewerId) {
+      const id = BREWERS[brewerId] ? brewerId : 'cone';
+      s.brewer = id;
+      const p = { ...s.plan, pours: s.plan.pours.map(x => x.slice()) };
+      const k = d => { s.k6 = [s.k6[0] + d, s.k6[1] + d]; };
+      if (id === 'flat') {
+        // Flat beds drain evenly but slower: smaller centred pulses, a touch coarser
+        k(2);
+        const n = Math.min(5, p.pours.length + 1), start = p.pours[0][0], gap = s.style === 'low' ? 30 : 25;
+        p.pours = Array.from({ length: n }, (_, i) => [start + i * gap, Math.round(100 / n), i === n - 1 ? 'Last pulse in the centre, then let the flat bed drain.' : 'Small pulse in the centre in tight circles; keep the water off the walls.']);
+        p.total += 15;
+        p.agit = 'Low-medium: centred pulses keep the flat bed level, no stirring';
+        s.why.push('Flat-bottom dripper: it drains slower and more evenly, so 2 clicks coarser and smaller centred pulses to keep the bed flat.');
+      } else if (id === 'cone-slow') {
+        k(3);
+        p.pours = p.pours.slice(0, Math.min(3, p.pours.length));
+        const tot = p.pours.reduce((a, x) => a + x[1], 0);
+        p.pours.forEach((x, i) => { x[1] = Math.round(x[1] / tot * 100); x[0] = p.pours[0][0] + i * 35; });
+        p.total += 15;
+        p.agit = 'Low: gentle pours, it drains slowly on its own';
+        s.why.push('Cone with small holes: it holds water longer, so 3 clicks coarser and fewer pours.');
+      } else if (id === 'thick') {
+        k(8);
+        s.temp = Math.min(98, s.temp + 1);
+        p.bloomMult = Math.max(2, p.bloomMult); p.bloomSec = 45;
+        p.pours = [[45, 40, 'Pour in slow circles to fill the cone most of the way.'], [105, 30, 'Top up gently as it drops.'], [165, 30, 'Last top-up, then let it drain.']];
+        p.total = 270;
+        p.agit = 'Low: slow, even pours; the thick paper does the rest';
+        s.why.push('Thick-filter carafe: the heavy paper slows the flow a lot, so 8 clicks coarser, 1°C hotter (the big glass loses heat) and about 4:30 in total.');
+      } else if (id === 'switch') {
+        k(2);
+        s.temp = Math.max(84, s.temp - 1);
+        p.bloomMult = 2; p.bloomSec = 30;
+        p.pours = [[30, 100, 'Valve closed: pour the rest, stir gently twice, steep until about 2:15, then open the valve and let it drain.']];
+        p.total = 195;
+        p.agit = 'Low: one gentle stir, then let it steep';
+        s.why.push('Valve dripper as immersion: steeping extracts more evenly than pouring, so 1°C cooler, 2 clicks coarser, one pour with the valve closed, then drain at about 2:15.');
+      }
+      s.plan = p;
+      return s;
+    }
     const START_GRIND = { 'first-crack': 82, 'city-minus': 83, city: 84, 'city-plus': 88, 'full-city': 94, 'full-city-plus': 98, french: 102, darker: 104 };
     function generateStartBrew(g, scale) {
       scale = scale || greenTarget(g);
@@ -8093,20 +8157,20 @@
     function startBrewRecipe(g, s) {
       const name = `${g.name} · ${s.scale.name} starting brew`.slice(0, 80);
       return {
-        name, brewer: 'V60',
+        name, brewer: BREWERS[s.brewer || 'cone'].name,
         regions: ORIGIN_REGIONS.filter(r => r.id !== 'all').map(r => r.id),
         roasts: [s.scale.level],
-        tagline: `Starting brew for ${g.name}: ${s.temp}°C, 1:${s.ratio}, ${s.plan.pours.length} ${s.style === 'bright' ? 'steady' : 'gentle'} pours.`,
+        tagline: `Starting brew for ${g.name}: ${s.temp}°C, 1:${s.ratio}, ${s.brewer === 'switch' ? 'steep, then drain' : `${s.plan.pours.length} ${s.style === 'bright' ? 'steady' : 'gentle'} ${s.brewer === 'flat' ? 'pulses' : 'pours'}`} on a ${BREWERS[s.brewer || 'cone'].short}.`,
         defaultRatio: s.ratio, bloomMultiplier: s.plan.bloomMult, bloomSeconds: s.plan.bloomSec, bloomCue: 'Starting brew',
         totalSeconds: s.plan.total, tempC: s.temp, tempF: Math.round(s.temp * 9 / 5 + 32),
         k6Min: s.k6[0], k6Max: s.k6[1], grind: `${s.k6[0]}–${s.k6[1]} clicks`,
         agitation: s.plan.agit,
         notes: [...s.why, ...s.tips].join(' '),
         steps: [
-          { timeSec: 0, label: 'Bloom', fraction: 0, action: `Pour ${s.plan.bloomMult}× the dose${s.style === 'low' ? '' : ', swirl'} and wait ${s.plan.bloomSec}s.` },
+          { timeSec: 0, label: 'Bloom', fraction: 0, action: s.brewer === 'switch' ? `Valve closed: pour ${s.plan.bloomMult}× the dose, stir once and wait ${s.plan.bloomSec}s.` : `Pour ${s.plan.bloomMult}× the dose${s.style === 'low' || s.brewer === 'flat' ? '' : ', swirl'} and wait ${s.plan.bloomSec}s.` },
           ...s.plan.pours.map(([t, f, a], i) => ({ timeSec: t, label: `Pour ${i + 1}`, fraction: f, action: a }))
         ],
-        fromGreenId: g.id, startLevel: s.scale.id
+        fromGreenId: g.id, startLevel: s.scale.id, startBrewer: s.brewer || 'cone'
       };
     }
     // Makes (or refreshes) the starting-brew card for a green coffee and selects it
@@ -8138,11 +8202,12 @@
       saveLastBrew();
     }
     function applyStartBrew(src, scale, link) {
-      const s = generateStartBrew(src, scale);
+      const s = adaptForBrewer(generateStartBrew(src, scale), prefs.brewer);
       const fresh = { ...startBrewRecipe(src, s), fromGreenId: link.fromGreenId || undefined, fromBagId: link.fromBagId || undefined };
       if (link.fromBagId) fresh.name = `${src.name} · starting brew`.slice(0, 80);
+      if (s.brewer !== 'cone') fresh.name = `${fresh.name.slice(0, 60)} (${BREWERS[s.brewer].short})`;
       const key = link.fromBagId ? 'fromBagId' : 'fromGreenId';
-      let recipe = state.customRecipes.find(r => r[key] === link[key] && r.startLevel === scale.id && !r.archived);
+      let recipe = state.customRecipes.find(r => r[key] === link[key] && r.startLevel === scale.id && (r.startBrewer || 'cone') === s.brewer && !r.archived);
       const isNew = !recipe;
       if (recipe) {
         // Only refresh it if it hasn't been edited or brewed yet
@@ -9475,6 +9540,7 @@
       document.getElementById('pref-flash').checked = prefs.flashAlerts !== 'off';
       document.getElementById('pref-pour-rate').value = String(prefs.pourRate);
       document.getElementById('pref-bloom-pour').value = prefs.bloomPour ? String(prefs.bloomPour) : '';
+      fillBrewerSelects();
       document.getElementById('pref-speak').checked = prefs.speakPrompts === 'on';
       document.getElementById('pref-simple').checked = prefs.simpleMode === 'on';
       document.getElementById('pref-tds').checked = prefs.refractometer === 'on';
@@ -9657,6 +9723,7 @@
         archiveOlderRecipes,
         restoreLastBrew,
         initSteps,
+        fillBrewerSelects,
         applyUnitLabels,
         renderFilterPills,
         renderProfileCards,
