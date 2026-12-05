@@ -2463,6 +2463,7 @@
     function setPreference(name, value) {
       const keys = { grinder: 'brewlab-grinder', tempUnit: 'brewlab-temp-unit', weightUnit: 'brewlab-weight-unit', flashAlerts: 'brewlab-flash-alerts', pourRate: 'brewlab-pour-rate', bloomPour: 'brewlab-bloom-pour', brewer: 'brewlab-brewer', speakPrompts: 'brewlab-speak', currency: 'brewlab-currency', refractometer: 'brewlab-refractometer' };
       if (!(name in keys)) return;
+      const prevValue = prefs[name];
       if (name === 'pourRate') value = Number(value) || 0;
       if (name === 'bloomPour') value = Math.max(0, Math.min(60, Math.round(Number(value) || 0)));
       if (name === 'tempUnit' && value !== prefs.tempUnit) {
@@ -2480,6 +2481,7 @@
       renderJournalView();
       if (name === 'currency' && beanPage.id) renderBeanPage();
       if (name === 'refractometer') applyRefractometerUI();
+      if (name === 'brewer' && value !== prevValue) switchStartBrewForBrewer(prevValue);
       if (name === 'brewer') { fillBrewerSelects(); const ex = document.getElementById('roast-brew-tip'); if (ex) renderRoastBrewTip(getActiveProfile(), state.customRatio || getActiveProfile().defaultRatio); }
     }
 
@@ -8061,6 +8063,26 @@
       thick: { name: 'Thick-filter glass carafe', short: 'thick filter' },
       switch: { name: 'Valve dripper (steep, then drain)', short: 'valve / immersion' }
     };
+    // Changing brewer while a starting brew card is selected: make (or pick) that coffee's card for the new brewer
+    function switchStartBrewForBrewer(prevBrewer) {
+      const cur = getActiveProfile();
+      if (!cur || !cur.isCustom || !cur.startLevel || !(cur.fromBagId || cur.fromGreenId)) return;
+      if ((cur.startBrewer || 'cone') === (BREWERS[prefs.brewer] ? prefs.brewer : 'cone')) return;
+      const scale = ROAST_SCALE.find(x => x.id === cur.startLevel);
+      let src = null, link = null;
+      if (cur.fromBagId) { const bag = state.savedRoasts.find(x => x.id === cur.fromBagId); if (bag) { src = bagAsGreen(bag); link = { fromBagId: bag.id }; } }
+      else { const g = state.savedGreens.find(x => x.id === cur.fromGreenId); if (g) { src = g; link = { fromGreenId: g.id }; } }
+      if (!src || !scale) return;
+      const { recipe, isNew } = applyStartBrew(src, scale, link, { quiet: true });
+      const unit = prefs.tempUnit === 'F' ? `${recipe.tempF}°F` : `${recipe.tempC}°C`;
+      showToast(`${isNew ? 'Made' : 'Switched to'} <strong>${escapeHTML(recipe.name)}</strong> for your ${escapeHTML(BREWERS[prefs.brewer].short)}: ${unit}, K6 ${escapeHTML(recipe.grind)}. ${escapeHTML(cur.name)} is still in your recipe cards.`, { label: 'Undo', run: () => {
+        // A card made just now and not brewed with goes away again
+        if (isNew && !state.savedBrews.some(b => b.profileId === recipe.id)) { state.customRecipes = state.customRecipes.filter(r => r.id !== recipe.id); persistData(); }
+        setPreference('brewer', prevBrewer || 'cone');
+        if (!state.customRecipes.some(r => r.id === state.selectedProfileId)) selectProfile(cur.id);
+        renderProfileCards();
+      } }, 9000);
+    }
     function fillBrewerSelects() {
       const opts = Object.entries(BREWERS).map(([id, b]) => `<option value="${id}">${escapeHTML(b.name)}</option>`).join('');
       ['pref-brewer', 'bag-card-brewer'].forEach(id => { const el = document.getElementById(id); if (el) { el.innerHTML = opts; el.value = BREWERS[prefs.brewer] ? prefs.brewer : 'cone'; } });
@@ -8201,7 +8223,7 @@
       updateBrewLogMeta();
       saveLastBrew();
     }
-    function applyStartBrew(src, scale, link) {
+    function applyStartBrew(src, scale, link, opts = {}) {
       const s = adaptForBrewer(generateStartBrew(src, scale), prefs.brewer);
       const fresh = { ...startBrewRecipe(src, s), fromGreenId: link.fromGreenId || undefined, fromBagId: link.fromBagId || undefined };
       if (link.fromBagId) fresh.name = `${src.name} · starting brew`.slice(0, 80);
@@ -8219,12 +8241,13 @@
       }
       touchItem('recipe', recipe);
       persistData();
-      switchTab('pourover');
+      if (!opts.quiet) switchTab('pourover');
       selectProfile(recipe.id);
       state.customRatio = null;
       renderFilterPills();
       renderProfileCards();
       renderCalculatorAndSchedule();
+      if (opts.quiet) return { recipe, isNew };
       switchStep('brew', 'recipe', true);
       const unit = prefs.tempUnit === 'F' ? `${recipe.tempF}°F` : `${recipe.tempC}°C`;
       showToast(`${isNew ? 'Made' : 'Selected'} <strong>${escapeHTML(recipe.name)}</strong>: ${unit}, 1:${recipe.defaultRatio}, K6 ${escapeHTML(recipe.grind)}. The card's notes say why.`, null, 8000);
