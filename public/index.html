@@ -4824,6 +4824,8 @@
         const info = roastScaleInfo({ fcTempF: Number(batch.fcTempF) || null, dropTempF: Number(batch.dropTempF) || null, loss: parseFloat(batch.weightLoss) || null });
         scale = info.primary;
       }
+      // A bought bag only says light / medium / dark
+      if (!scale && isBag(batch)) scale = ROAST_SCALE.find(x => x.id === BAG_LEVEL_SCALE[batch.roastLevel]);
       return scale ? { scale, ...ROAST_BREW[scale.id] } : null;
     }
     function renderRoastBrewTip(profile, activeRatio) {
@@ -4845,10 +4847,11 @@
           <li><strong>Grind:</strong> ${escapeHTML(tip.grind)} (${escapeHTML(tip.grindWhy)})</li>
           <li><strong>Agitation:</strong> ${escapeHTML(tip.agit)}</li>
         </ul>
-        <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">A starting point for the roast level, from drop temperature and weight loss. Let the taste tags steer you after the first cup.</p>
-        ${(() => { const g = batch.greenId && state.savedGreens.find(x => x.id === batch.greenId); if (!g) return ''; const s = generateStartBrew(g, tip.scale); return `<p class="text-[11px]"><strong>${escapeHTML(g.name)}:</strong> ${escapeHTML(s.why.slice(1).join(' '))}</p>`; })()}
+        <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">A starting point for the roast level, ${isBag(batch) ? 'from the roast level on the bag' : 'from drop temperature and weight loss'}. Let the taste tags steer you after the first cup.</p>
+        ${(() => { const g = isBag(batch) ? bagAsGreen(batch) : batch.greenId && state.savedGreens.find(x => x.id === batch.greenId); if (!g) return ''; const s = generateStartBrew(g, tip.scale); return `<p class="text-[11px]"><strong>${escapeHTML(g.name)}:</strong> ${escapeHTML(s.why.slice(1).join(' '))}</p>`; })()}
         <div class="flex flex-wrap gap-2">
         ${ratioMatch ? '' : `<button onclick="useRoastBrewRatio()" class="min-h-[36px] px-3 rounded-lg bg-crema-500 hover:bg-crema-600 text-white font-semibold">Use 1:${tip.ratio}</button>`}
+        ${isBag(batch) && profile.fromBagId !== batch.id ? `<button onclick="makeStartBrewForBag('${batch.id}')" class="min-h-[36px] px-3 rounded-lg border border-crema-500/40 text-crema-700 dark:text-crema-400 font-semibold hover:bg-crema-500/10">Starting brew for this bag</button>` : ''}
         ${batch.greenId && state.savedGreens.some(x => x.id === batch.greenId) && profile.fromGreenId !== batch.greenId ? `<button onclick="makeStartBrew('${batch.greenId}', '${tip.scale.id}')" class="min-h-[36px] px-3 rounded-lg border border-crema-500/40 text-crema-700 dark:text-crema-400 font-semibold hover:bg-crema-500/10">Starting brew for this coffee</button>` : ''}
         </div>`;
       el.classList.remove('hidden');
@@ -5041,6 +5044,7 @@
               ${bestTip && bestTip.kind !== 'keep' ? `<p class="text-[11px] text-emerald-700 dark:text-emerald-400">Next time: ${escapeHTML(bestTip.text)}</p>` : ''}
             ` : `<p class="${sub}">No brews from this bean yet. Brew it and rate it to build its go-to recipe.</p>`}
             ${r.finished ? '' : `<button onclick="closeBeanPage(); loadSavedRoastIntoPourOver('${id}')" class="w-full mt-1 min-h-[44px] px-3 rounded-xl bg-crema-500 hover:bg-crema-600 text-white font-semibold text-xs">Brew this bean →</button>`}
+            ${r.finished || !isBag(r) ? '' : `<button onclick="closeBeanPage(); makeStartBrewForBag('${id}')" class="w-full mt-1 min-h-[44px] px-3 rounded-xl border border-crema-500/40 text-crema-700 dark:text-crema-400 hover:bg-crema-500/10 font-semibold text-xs">Starting brew recipe for this bag</button>`}
           </div>
         </div>
 
@@ -6198,6 +6202,7 @@
 
     // ---- Journal entry editor ----
     function openEditEntryModal(type, id) {
+      bagImportScale = '';
       let item = (type === 'brew' ? state.savedBrews : type === 'green' ? state.savedGreens : state.savedRoasts).find(x => x.id === id);
       if (!item && type === 'green' && !id) {
         item = { name: '', origin: ORIGIN_REGIONS.find(r => r.id !== 'all')?.id, process: '', weightG: 1000, price: '', boughtAt: new Date().toISOString(), notes: '' };
@@ -6254,10 +6259,25 @@
       } else if (type === 'bag') {
         document.getElementById('ee-title').textContent = id ? 'Edit Bag of Beans' : 'Add a Bag of Beans';
         fields.innerHTML = [
+          `<details class="col-span-2 rounded-xl border border-crema-500/30 bg-crema-500/5 p-3" ${id ? '' : 'open'}>
+            <summary class="cursor-pointer text-xs font-semibold">Fill in from the bag or the shop page</summary>
+            <div class="mt-2 space-y-2">
+              <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">Paste the coffee's description, or pick a photo or screenshot of the bag or shop page. BrewLab fills in what it finds (origin, process, altitude, roast level, roast date, weight, tasting notes) for you to check, then offers a starting brew recipe for it. Read on this device; nothing is uploaded.</p>
+              <textarea id="ee-g-import" rows="3" placeholder="Paste the description here" class="INP font-mono text-xs"></textarea>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="importBagText()" class="min-h-[40px] px-3 rounded-xl bg-crema-500 hover:bg-crema-600 text-white text-xs font-semibold">Read description</button>
+                <label for="ee-g-import-img" class="cursor-pointer inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-parchment-200 dark:border-espresso-700 hover:border-crema-500 text-xs font-semibold"><i data-lucide="image" class="w-3.5 h-3.5 text-crema-500"></i>Or a screenshot</label>
+                <input id="ee-g-import-img" type="file" accept="image/*" class="sr-only" onchange="importBagImage(this)" />
+              </div>
+              <p id="ee-g-import-status" role="status" class="hidden text-[11px] font-semibold text-crema-700 dark:text-crema-400"></p>
+            </div>
+          </details>`,
           field('ee-g-title', 'Coffee name', text('ee-g-title', item.title, 'maxlength="120" placeholder="e.g. Ethiopia Guji Hambela"'), true),
           field('ee-g-roaster', 'Roaster', text('ee-g-roaster', item.roaster, 'maxlength="80" placeholder="e.g. Onyx"'), true),
           field('ee-g-origin', 'Origin', `<select id="ee-g-origin" class="INP">${options(ORIGIN_REGIONS.filter(r => r.id !== 'all'), item.origin)}</select>`),
           field('ee-g-level', 'Roast level', `<select id="ee-g-level" class="INP">${options(ROAST_LEVELS.filter(r => r.id !== 'all'), item.roastLevel)}</select>`),
+          field('ee-g-process', 'Process', `<select id="ee-g-process" class="INP"><option value="">Not sure</option>${GREEN_PROCESSES.map(([k, label]) => `<option value="${label}" ${processKind(item.process) === k ? 'selected' : ''}>${label}</option>`).join('')}</select>`),
+          field('ee-g-alt', 'Altitude (m)', text('ee-g-alt', item.altMin ? (item.altMax && item.altMax !== item.altMin ? `${item.altMin}–${item.altMax}` : item.altMin) : '', 'inputmode="numeric" placeholder="optional"')),
           field('ee-g-date', 'Roast date (on the bag)', `<input id="ee-g-date" type="date" value="${dateInputValue(item.roastedAt)}" class="INP" />`),
           field('ee-g-weight', 'Bag weight (g)', `<input id="ee-g-weight" type="number" min="1" max="5000" step="1" value="${escapeHTML(item.weightG)}" class="INP font-mono" />`),
           field('ee-g-price', `Price paid (${escapeHTML(prefs.currency || 'USD')})`, money('ee-g-price', item.price)),
@@ -6380,8 +6400,14 @@
           roastedAt,
           weightG: Math.round(weight * 10) / 10,
           price: priceOf('ee-g-price'),
-          notes: val('ee-g-notes').trim().slice(0, 500)
+          notes: val('ee-g-notes').trim().slice(0, 500),
+          process: val('ee-g-process').trim().slice(0, 40),
+          ...(() => { const a = parseAltitudeInput(val('ee-g-alt')); return a.altMin && a.altMin >= 300 && a.altMax <= 3000 ? a : { altMin: null, altMax: null }; })()
         });
+        // A finer roast level read from the bag, kept while it agrees with the level picked
+        const sc = (bagImportScale && ROAST_SCALE.find(x => x.id === bagImportScale)) || ROAST_SCALE.find(x => x.id === item.roastScale);
+        if (sc && sc.level === item.roastLevel) item.roastScale = sc.id; else delete item.roastScale;
+        if (!id) bagJustAdded = item.id;
         if (pendingBagPhoto !== undefined) {
           if (pendingBagPhoto) item.photo = pendingBagPhoto; else delete item.photo;
         }
@@ -6468,6 +6494,11 @@
         }
         greenJustAdded = false;
       }
+      if (type === 'bag' && bagJustAdded) {
+        const bag = state.savedRoasts.find(x => x.id === bagJustAdded);
+        if (bag) showToast(`Added <strong>${escapeHTML(bag.title)}</strong>. Want a starting brew recipe for it?`, { label: 'Starting brew', run: () => makeStartBrewForBag(bag.id) }, 12000);
+      }
+      bagJustAdded = ''; bagImportScale = '';
       if (!stored) showToast('This browser is out of space, so the change is only kept until you close BrewLab. Remove some bag photos or back up and clear old entries.');
     }
 
@@ -8024,9 +8055,35 @@
       const g = state.savedGreens.find(x => x.id === greenId);
       if (!g) return;
       const scale = (scaleId && ROAST_SCALE.find(x => x.id === scaleId)) || greenTarget(g);
-      const s = generateStartBrew(g, scale);
-      const fresh = startBrewRecipe(g, s);
-      let recipe = state.customRecipes.find(r => r.fromGreenId === g.id && r.startLevel === scale.id && !r.archived);
+      applyStartBrew(g, scale, { fromGreenId: g.id });
+    }
+    // A bag of roasted beans you bought, read like a green coffee's details
+    const BAG_LEVEL_SCALE = { nordic: 'city-minus', light: 'city', medium: 'full-city', dark: 'french' };
+    function bagAsGreen(bag) {
+      return { id: bag.id, name: bag.title, process: bag.process, altMin: bag.altMin, altMax: bag.altMax };
+    }
+    function bagScale(bag) {
+      return ROAST_SCALE.find(x => x.id === bag.roastScale) || ROAST_SCALE.find(x => x.id === BAG_LEVEL_SCALE[bag.roastLevel]) || ROAST_SCALE.find(x => x.id === 'city-plus');
+    }
+    function makeStartBrewForBag(bagId) {
+      const bag = state.savedRoasts.find(x => x.id === bagId);
+      if (!bag) return;
+      applyStartBrew(bagAsGreen(bag), bagScale(bag), { fromBagId: bag.id });
+      // Brew it linked to this bag, so the brew log counts it
+      state.linkedRoastId = bag.id;
+      renderBrewBatchSelect();
+      const bean = document.getElementById('brew-bean-name');
+      if (bean) bean.value = bag.title;
+      renderRoastBrewTip(getActiveProfile(), state.customRatio || getActiveProfile().defaultRatio);
+      updateBrewLogMeta();
+      saveLastBrew();
+    }
+    function applyStartBrew(src, scale, link) {
+      const s = generateStartBrew(src, scale);
+      const fresh = { ...startBrewRecipe(src, s), fromGreenId: link.fromGreenId || undefined, fromBagId: link.fromBagId || undefined };
+      if (link.fromBagId) fresh.name = `${src.name} · starting brew`.slice(0, 80);
+      const key = link.fromBagId ? 'fromBagId' : 'fromGreenId';
+      let recipe = state.customRecipes.find(r => r[key] === link[key] && r.startLevel === scale.id && !r.archived);
       const isNew = !recipe;
       if (recipe) {
         // Only refresh it if it hasn't been edited or brewed yet
@@ -8040,11 +8097,101 @@
       persistData();
       switchTab('pourover');
       selectProfile(recipe.id);
+      state.customRatio = null;
       renderFilterPills();
       renderProfileCards();
+      renderCalculatorAndSchedule();
       switchStep('brew', 'recipe', true);
       const unit = prefs.tempUnit === 'F' ? `${recipe.tempF}°F` : `${recipe.tempC}°C`;
       showToast(`${isNew ? 'Made' : 'Selected'} <strong>${escapeHTML(recipe.name)}</strong>: ${unit}, 1:${recipe.defaultRatio}, K6 ${escapeHTML(recipe.grind)}. The card's notes say why.`, null, 8000);
+    }
+
+    // ---- Reading a bag or shop page of roasted beans ----
+    let bagImportScale = '', bagJustAdded = '';
+    const RETAIL_ROAST = [
+      [/ultra[- ]?light|nordic|very light|extra light/i, 'city-minus'],
+      [/medium[- ]?light|light[- ]?medium|light\s*\/\s*medium|medium\s*\/\s*light|light\s*to\s*medium|light\+/i, 'city-plus'],
+      [/medium[- ]?dark|dark[- ]?medium|medium\s*\/\s*dark|medium\s*to\s*dark|full[- ]bodied roast/i, 'full-city-plus'],
+      [/\blight\b/i, 'city'],
+      [/\bmedium\b/i, 'full-city'],
+      [/\bdark\b|espresso roast|italian|french|vienna/i, 'french']
+    ];
+    const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+    function parseBagDate(str) {
+      const t = String(str || '');
+      let m, y, mo, d;
+      if ((m = t.match(/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})/))) [y, mo, d] = [+m[1], +m[2], +m[3]];
+      else if ((m = t.match(/(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2,4})/))) { [mo, d, y] = [+m[1], +m[2], +m[3]]; if (mo > 12) [mo, d] = [d, mo]; }
+      else if ((m = t.match(/([a-z]{3})[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{2,4})/i)) && MONTHS.includes(m[1].toLowerCase())) [mo, d, y] = [MONTHS.indexOf(m[1].toLowerCase()) + 1, +m[2], +m[3]];
+      else if ((m = t.match(/(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]{3})[a-z]*\.?,?\s+(\d{2,4})/i)) && MONTHS.includes(m[2].toLowerCase())) [mo, d, y] = [MONTHS.indexOf(m[2].toLowerCase()) + 1, +m[1], +m[3]];
+      else return '';
+      if (y < 100) y += 2000;
+      if (!(mo >= 1 && mo <= 12 && d >= 1 && d <= 31 && y >= 2015 && y <= 2100)) return '';
+      return `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    }
+    function parseBagDescription(text) {
+      const t = String(text || '').replace(/\r/g, '');
+      const g = parseGreenDescription(t);
+      const out = { name: g.name && g.name.split(/\s+[—–|]\s+|\s+-\s+/)[0].trim(), origin: g.origin, process: g.process, altMin: g.altMin, altMax: g.altMax };
+      if (!out.process && g.origin === 'decaf') out.process = 'Decaf';
+      const label = re => { const m = t.match(re); return m ? m[1].trim() : ''; };
+      // Roast level: a labelled line first, else any line that talks about the roast
+      const lines = t.split('\n');
+      const roastLine = label(/roast(?:\s*(?:level|profile|degree))?\s*[:\-–]\s*([^\n]+)/i) || (lines.find(l => /roast/i.test(l) && !/roast(?:ed)?\s*(?:on|date)/i.test(l)) || '');
+      let scaleId = '';
+      const exact = scaleWordsIn(roastLine).filter(id => id !== 'city' || /\bcity\b/i.test(roastLine));
+      if (exact.length) scaleId = exact[0];
+      else for (const [re, id] of RETAIL_ROAST) if (re.test(roastLine)) { scaleId = id; break; }
+      if (scaleId) { const sc = ROAST_SCALE.find(x => x.id === scaleId); out.roastScale = sc.id; out.roastLevel = sc.level; }
+      const dateSrc = label(/(?:roasted(?:\s*on)?|roast\s*date|date\s*roasted)\s*[:\-–]?\s*([^\n]{4,30})/i);
+      const date = parseBagDate(dateSrc);
+      if (date) out.date = date;
+      const g1 = t.match(/(\d{2,4})\s*(?:g|grams?)\b/i), oz = t.match(/(\d{1,2}(?:\.\d)?)\s*(?:oz|ounces?)\b/i), lb = t.match(/(\d(?:\.\d+)?)\s*(?:lb|lbs|pounds?)\b/i), kg = t.match(/(\d(?:\.\d+)?)\s*kg\b/i);
+      const w = g1 && +g1[1] >= 100 && +g1[1] <= 5000 ? +g1[1] : oz ? Math.round(+oz[1] * 28.35) : lb ? Math.round(+lb[1] * 453.6) : kg ? Math.round(+kg[1] * 1000) : null;
+      if (w && w >= 50 && w <= 5000) out.weightG = w;
+      const notes = label(/(?:tasting notes?|flavou?r notes?|cup(?:ping)? notes?|notes of|we taste|tastes? like)\s*[:\-–]?\s*([^\n]+)/i);
+      if (notes) out.notes = notes.slice(0, 200);
+      const roaster = label(/roaster\s*[:\-–]\s*([^\n]+)/i) || label(/roasted by\s*[:\-–]?\s*([^\n]+)/i);
+      if (roaster) out.roaster = roaster.slice(0, 80);
+      return out;
+    }
+    function fillBagForm(d) {
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
+      const nameEl = document.getElementById('ee-g-title');
+      if (d.name && nameEl && !nameEl.value.trim()) nameEl.value = d.name.slice(0, 120);
+      set('ee-g-origin', d.origin); set('ee-g-process', d.process); set('ee-g-level', d.roastLevel); set('ee-g-date', d.date);
+      if (d.altMin) set('ee-g-alt', d.altMax && d.altMax !== d.altMin ? `${d.altMin}–${d.altMax}` : String(d.altMin));
+      if (d.weightG) set('ee-g-weight', d.weightG);
+      const roasterEl = document.getElementById('ee-g-roaster');
+      if (d.roaster && roasterEl && !roasterEl.value.trim()) roasterEl.value = d.roaster;
+      const notesEl = document.getElementById('ee-g-notes');
+      if (d.notes && notesEl && !notesEl.value.includes(d.notes)) notesEl.value = [notesEl.value.trim(), d.notes].filter(Boolean).join(' ').slice(0, 500);
+      bagImportScale = d.roastScale || '';
+      const sc = d.roastScale && ROAST_SCALE.find(x => x.id === d.roastScale);
+      const found = [d.origin && 'origin', d.process && 'process', d.altMin && 'altitude', sc && `roast level (${sc.name})`, d.date && 'roast date', d.weightG && 'weight', d.notes && 'tasting notes'].filter(Boolean);
+      const st = document.getElementById('ee-g-import-status');
+      st.textContent = found.length ? `Filled in ${found.join(', ')}. Check them below, then save for a starting brew recipe.` : "Couldn't find the origin, process or roast level in that. Fill them in below.";
+      st.classList.remove('hidden');
+    }
+    function importBagText() {
+      fillBagForm(parseBagDescription(document.getElementById('ee-g-import').value));
+    }
+    async function importBagImage(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const st = document.getElementById('ee-g-import-status');
+      st.textContent = 'Reading the screenshot…'; st.classList.remove('hidden');
+      ocrLogger = m => { if (m.status === 'loading language traineddata' || m.status === 'loading tesseract core') st.textContent = `Getting the screenshot reader ready (first time only, about 13 MB)… ${Math.round((m.progress || 0) * 100)}%`; };
+      try {
+        const c = await imageToCanvas(file);
+        const worker = await getOcrWorker();
+        await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+        const { data } = await worker.recognize(c);
+        document.getElementById('ee-g-import').value = data.text.trim();
+        fillBagForm(parseBagDescription(data.text));
+      } catch (e) {
+        st.textContent = "Couldn't read that screenshot. Paste the description instead.";
+      }
     }
 
     // ---- Coach: what comes after a roast hits its target ----
