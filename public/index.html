@@ -4846,7 +4846,11 @@
           <li><strong>Agitation:</strong> ${escapeHTML(tip.agit)}</li>
         </ul>
         <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">A starting point for the roast level, from drop temperature and weight loss. Let the taste tags steer you after the first cup.</p>
-        ${ratioMatch ? '' : `<button onclick="useRoastBrewRatio()" class="min-h-[36px] px-3 rounded-lg bg-crema-500 hover:bg-crema-600 text-white font-semibold">Use 1:${tip.ratio}</button>`}`;
+        ${(() => { const g = batch.greenId && state.savedGreens.find(x => x.id === batch.greenId); if (!g) return ''; const s = generateStartBrew(g, tip.scale); return `<p class="text-[11px]"><strong>${escapeHTML(g.name)}:</strong> ${escapeHTML(s.why.slice(1).join(' '))}</p>`; })()}
+        <div class="flex flex-wrap gap-2">
+        ${ratioMatch ? '' : `<button onclick="useRoastBrewRatio()" class="min-h-[36px] px-3 rounded-lg bg-crema-500 hover:bg-crema-600 text-white font-semibold">Use 1:${tip.ratio}</button>`}
+        ${batch.greenId && state.savedGreens.some(x => x.id === batch.greenId) && profile.fromGreenId !== batch.greenId ? `<button onclick="makeStartBrew('${batch.greenId}', '${tip.scale.id}')" class="min-h-[36px] px-3 rounded-lg border border-crema-500/40 text-crema-700 dark:text-crema-400 font-semibold hover:bg-crema-500/10">Starting brew for this coffee</button>` : ''}
+        </div>`;
       el.classList.remove('hidden');
       refreshIcons(el);
     }
@@ -6693,9 +6697,9 @@
               <span class="${sub}">${st.roasts} roast${st.roasts === 1 ? '' : 's'} so far${g.finished ? '' : ` · about ${st.roastsLeft} more`}</span>
             </div>
             <div class="h-2 rounded-full bg-crema-500/20"><div class="h-2 rounded-full ${st.low || st.empty ? 'bg-amber-500' : 'bg-crema-500'}" style="width:${st.pct.toFixed(1)}%"></div></div>
-            ${g.finished ? '' : (() => { const k = keeperPresetForGreen(g); return k
+            ${g.finished ? '' : (() => { const k = keeperPresetForGreen(g); return (k
               ? `<button onclick="useKeeperForGreen('${id}')" class="w-full text-left text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">★ ${escapeHTML(k.name)}: load it</button>`
-              : `<button onclick="openStartProfile('${id}')" class="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-[11px] font-semibold bg-crema-500/15 text-crema-700 dark:text-crema-400 border border-crema-500/30 hover:bg-crema-500/25"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Starting profile</button>`; })()}
+              : '') + `<div class="flex flex-wrap gap-2">${k ? '' : `<button onclick="openStartProfile('${id}')" class="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-[11px] font-semibold bg-crema-500/15 text-crema-700 dark:text-crema-400 border border-crema-500/30 hover:bg-crema-500/25"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Starting profile</button>`}<button onclick="makeStartBrew('${id}')" class="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-[11px] font-semibold bg-crema-500/15 text-crema-700 dark:text-crema-400 border border-crema-500/30 hover:bg-crema-500/25"><i data-lucide="coffee" class="w-3.5 h-3.5"></i>Starting brew</button></div>`; })()}
           </div>`;
       };
       const active = state.savedGreens.filter(g => !g.finished);
@@ -7110,6 +7114,7 @@
       const recipe = existing || { id: newId('recipe'), isCustom: true };
       // Editing the grind away from the brew's setting drops the as-typed value
       if (existing && recipe.myGrind && (k6Min !== recipe.k6Min || k6Max !== recipe.k6Max)) delete recipe.myGrind;
+      if (existing && existing.fromGreenId) recipe.edited = true;
       Object.assign(recipe, {
         name: name.slice(0, 80),
         brewer,
@@ -7942,6 +7947,104 @@
       selectSR900Preset(k.id);
       updateRoastGreenNote();
       document.getElementById('sr900-curve-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+
+    // ---- Starting brew for a green coffee: roast level + process + altitude ----
+    // Built from common pour-over advice: lighter and denser beans want hotter water,
+    // a finer grind and more agitation; naturals, anaerobics, wet-hulled, decaf and
+    // darker roasts extract faster, so cooler water, a coarser grind and gentler pours.
+    const START_GRIND = { 'first-crack': 82, 'city-minus': 83, city: 84, 'city-plus': 88, 'full-city': 94, 'full-city-plus': 98, french: 102, darker: 104 };
+    function generateStartBrew(g, scale) {
+      scale = scale || greenTarget(g);
+      const base = ROAST_BREW[scale.id] || ROAST_BREW['city-plus'];
+      const kind = processKind(g.process);
+      const alt = g.altMin ? (g.altMin + (g.altMax || g.altMin)) / 2 : null;
+      let temp = Math.round((base.c[0] + base.c[1]) / 2), ratio = base.ratio, grind = START_GRIND[scale.id] || 88;
+      const light = ['first-crack', 'city-minus', 'city', 'city-plus'].includes(scale.id);
+      const dark = ['full-city-plus', 'french', 'darker'].includes(scale.id);
+      let style = light ? 'bright' : dark ? 'low' : 'gentle';
+      const why = [`${scale.name}: about ${base.c[0]}–${base.c[1]}°C at 1:${base.ratio} (${base.grindWhy}).`];
+      if (kind === 'washed') {
+        if (light) { temp += 1; why.push('Washed: clean and dense, so the hotter end and steady agitation bring out sweetness and acidity.'); }
+        else why.push('Washed: clean cup, so the standard approach for this roast level.');
+      } else if (kind === 'natural') {
+        temp -= 2; grind += 2; if (style === 'bright') style = 'gentle';
+        why.push('Natural: fruit-forward and drains faster, so about 2°C cooler, a touch coarser and gentle pours keep it sweet rather than boozy. If it runs fast, don\'t chase it by grinding much finer.');
+      } else if (kind === 'honey') {
+        temp -= 1; grind += 1; if (style === 'bright') style = 'gentle';
+        why.push('Honey: between washed and natural, so a degree cooler with gentle pours.');
+      } else if (kind === 'anaerobic') {
+        temp -= 3; grind += 3; style = style === 'low' ? 'low' : 'gentle';
+        why.push('Anaerobic / experimental: intense ferment flavours turn harsh when pushed, so about 3°C cooler, coarser and low agitation.');
+      } else if (kind === 'wet-hulled') {
+        temp -= 3; grind += 4; ratio = Math.min(ratio, 15); style = 'low';
+        why.push('Wet-hulled: heavy, earthy and quick to extract, so cooler water, a coarser grind, 1:15 and few, slow pours.');
+      } else if (kind === 'decaf') {
+        temp -= 4; grind += 4; ratio = Math.min(ratio, 15.5); style = 'low';
+        why.push('Decaf: the beans are more porous and extract fast, so cooler water, coarser and low agitation.');
+      } else why.push('Process unknown, so the standard approach for this roast level. Add the process to the green coffee for a better match.');
+      if (alt && alt >= 1800 && !['decaf', 'wet-hulled'].includes(kind)) { temp += 1; grind -= 2; why.push(`Grown high (about ${Math.round(alt)} m): dense beans, so 1°C hotter and 2 clicks finer.`); }
+      else if (alt && alt < 1200) { temp -= 1; grind += 2; why.push(`Grown lower (about ${Math.round(alt)} m): softer beans, so 1°C cooler and 2 clicks coarser.`); }
+      temp = Math.max(84, Math.min(98, temp));
+      const plans = {
+        bright: { bloomMult: 3, bloomSec: 45, total: 210, agit: 'Medium-high: swirl the bloom, steady centred spirals, gentle swirl after the last pour',
+          pours: [[45, 30, 'Steady spiral out from the centre.'], [70, 25, 'Steady spiral, keep the water level up.'], [95, 25, 'Steady spiral.'], [120, 20, 'Last pour, then a gentle swirl to flatten the bed.']] },
+        gentle: { bloomMult: 3, bloomSec: 40, total: 195, agit: 'Low-medium: swirl the bloom once, then pour low and slow',
+          pours: [[40, 40, 'Pour low and slow in small circles.'], [75, 30, 'Low, gentle pour. No stirring.'], [110, 30, 'Last gentle pour, let it drain.']] },
+        low: { bloomMult: 2, bloomSec: 30, total: 180, agit: 'Low: slow pours in the centre, no swirling',
+          pours: [[30, 50, 'Slow pour in the centre, keep it gentle.'], [70, 50, 'Slow centre pour, then let it drain.']] }
+      };
+      const p = plans[style];
+      const tips = [];
+      if (light && (kind === 'washed' || !kind)) tips.push('If it tastes harsh or bitter, try the last pour at about 80°C, the temperature drop used in a recent World Brewers Cup winning recipe.');
+      tips.push('Sour or thin: grind finer or 1–2°C hotter. Bitter or dry: grind coarser or 1–2°C cooler.');
+      return { scale, kind, temp, ratio, k6: [grind - 2, grind + 2], style, plan: p, why, tips };
+    }
+    function startBrewRecipe(g, s) {
+      const name = `${g.name} · ${s.scale.name} starting brew`.slice(0, 80);
+      return {
+        name, brewer: 'V60',
+        regions: ORIGIN_REGIONS.filter(r => r.id !== 'all').map(r => r.id),
+        roasts: [s.scale.level],
+        tagline: `Starting brew for ${g.name}: ${s.temp}°C, 1:${s.ratio}, ${s.plan.pours.length} ${s.style === 'bright' ? 'steady' : 'gentle'} pours.`,
+        defaultRatio: s.ratio, bloomMultiplier: s.plan.bloomMult, bloomSeconds: s.plan.bloomSec, bloomCue: 'Starting brew',
+        totalSeconds: s.plan.total, tempC: s.temp, tempF: Math.round(s.temp * 9 / 5 + 32),
+        k6Min: s.k6[0], k6Max: s.k6[1], grind: `${s.k6[0]}–${s.k6[1]} clicks`,
+        agitation: s.plan.agit,
+        notes: [...s.why, ...s.tips].join(' '),
+        steps: [
+          { timeSec: 0, label: 'Bloom', fraction: 0, action: `Pour ${s.plan.bloomMult}× the dose${s.style === 'low' ? '' : ', swirl'} and wait ${s.plan.bloomSec}s.` },
+          ...s.plan.pours.map(([t, f, a], i) => ({ timeSec: t, label: `Pour ${i + 1}`, fraction: f, action: a }))
+        ],
+        fromGreenId: g.id, startLevel: s.scale.id
+      };
+    }
+    // Makes (or refreshes) the starting-brew card for a green coffee and selects it
+    function makeStartBrew(greenId, scaleId) {
+      const g = state.savedGreens.find(x => x.id === greenId);
+      if (!g) return;
+      const scale = (scaleId && ROAST_SCALE.find(x => x.id === scaleId)) || greenTarget(g);
+      const s = generateStartBrew(g, scale);
+      const fresh = startBrewRecipe(g, s);
+      let recipe = state.customRecipes.find(r => r.fromGreenId === g.id && r.startLevel === scale.id && !r.archived);
+      const isNew = !recipe;
+      if (recipe) {
+        // Only refresh it if it hasn't been edited or brewed yet
+        const used = state.savedBrews.some(b => b.profileId === recipe.id);
+        if (!used && !recipe.edited) Object.assign(recipe, fresh);
+      } else {
+        recipe = { id: newId('recipe'), isCustom: true, ...fresh };
+        state.customRecipes.push(recipe);
+      }
+      touchItem('recipe', recipe);
+      persistData();
+      switchTab('pourover');
+      selectProfile(recipe.id);
+      renderFilterPills();
+      renderProfileCards();
+      switchStep('brew', 'recipe', true);
+      const unit = prefs.tempUnit === 'F' ? `${recipe.tempF}°F` : `${recipe.tempC}°C`;
+      showToast(`${isNew ? 'Made' : 'Selected'} <strong>${escapeHTML(recipe.name)}</strong>: ${unit}, 1:${recipe.defaultRatio}, K6 ${escapeHTML(recipe.grind)}. The card's notes say why.`, null, 8000);
     }
 
     // ---- Coach: what comes after a roast hits its target ----

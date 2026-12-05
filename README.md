@@ -96,6 +96,7 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   works out the cost per cup. Paste the seller's description (or pick a screenshot of it) and BrewLab fills in
   origin, process, altitude, variety and the recommended roast range.
 - **Starting profile for a new green coffee:** BrewLab uses the best information it has: your own profile for
+- **Starting brew for a green coffee:** tap Starting brew on a green coffee (or "Starting brew for this coffee" on the brew screen once it's roasted) and BrewLab makes a recipe card for it from the roast level, process and altitude: hotter water, a finer grind and steady pours for light, dense, washed coffees; cooler water, a coarser grind and gentler pours for naturals, anaerobics, wet-hulled, decaf and darker roasts. The card's notes explain each choice.
   that coffee, then a profile that hit the target on a similar coffee you've roasted (same process, similar
   region and altitude), then a starter built from the bean's details (altitude, washed vs natural and other processes, charge size) with each adjustment explained. Pick any level in the seller's recommended range; BrewLab remembers your choice for that coffee. Use it,
   or download it for the roaster app, then log the roast and the coach takes over.
