@@ -7888,29 +7888,31 @@
     const START_DTR = { 'city-minus': 13, city: 14, 'city-plus': 16, 'full-city': 18, 'full-city-plus': 19, french: 20 };
     // Rules of thumb for a fluid bed roaster, from the bean's details
     function generateStarter(g, target, charge) {
-      const heat = [2, 3, 4, 5, 6, 7, 7, 7, 6, 5], fan = [9, 9, 9, 8, 8, 7, 7, 6, 6, 6];
+      // Heat holds through first crack (expected 8–10 min) and only eases after it: an earlier cut can stall the roast short of the crack
+      const heat = [2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 6, 6], fan = [9, 9, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6];
       const reasons = [];
       const bump = (from, to, d) => { for (let m = from; m <= to && m < heat.length; m++) heat[m] = Math.min(9, Math.max(1, heat[m] + d)); };
       const kind = processKind(g.process);
       const alt = g.altMin ? (g.altMin + (g.altMax || g.altMin)) / 2 : null;
-      reasons.push('Starts from a gentle ramp: heat climbing from 2 to 7 by minute 5, fan high early to keep the beans moving while they are heavy and wet, then easing off.');
+      reasons.push('Starts from a gentle ramp: heat climbing from 2 to 7 by minute 5, fan high early to keep the beans moving while they are heavy and wet, then easing off. The heat holds through first crack and only eases after it, because cutting heat just before the crack tends to stall the roast.');
       if (alt && alt >= 1800) { bump(2, 5, 1); reasons.push(`Grown high (about ${Math.round(alt)} m), so the beans are dense: heat up 1 in minutes 2–5 to get through drying and browning.`); }
       else if (alt && alt < 1200) { bump(3, 6, -1); reasons.push(`Grown low (about ${Math.round(alt)} m), so the beans are softer and take heat fast: heat down 1 in minutes 3–6.`); }
       if (kind === 'washed') { bump(6, 7, 1); reasons.push('Washed coffees are dense and clean, with less fruit sugar on the bean: they take heat well, so heat up 1 in minutes 6–7 to carry momentum into first crack and bring out sweetness and clarity.'); }
       if (!kind) reasons.push("Process unknown, so this is a middle-of-the-road ramp. Add the process (washed or natural makes the biggest difference) for a better fit.");
-      if (kind === 'natural' || kind === 'honey' || kind === 'anaerobic') { bump(7, 9, -1); reasons.push(`${kind === 'natural' ? 'Naturals' : kind === 'honey' ? 'Honeys' : 'Anaerobic and experimental coffees'} carry more sugar and run hot near first crack: heat down 1 in minutes 7–9 for a gentler finish and less risk of scorching.`); }
+      if (kind === 'natural' || kind === 'honey' || kind === 'anaerobic') { bump(10, 11, -1); reasons.push(`${kind === 'natural' ? 'Naturals' : kind === 'honey' ? 'Honeys' : 'Anaerobic and experimental coffees'} carry more sugar and run hot once they crack: heat down 1 from minute 10, after first crack, for a gentler finish without stalling the crack.`); }
       if (kind === 'wet-hulled') { bump(2, 4, -1); reasons.push('Wet-hulled beans are lower in density and moister: gentler heat in minutes 2–4 so the outside does not race ahead.'); }
-      if (kind === 'decaf') { bump(6, 9, -1); reasons.push('Decaf browns faster and looks darker than it is: heat down 1 from minute 6, and go by temperature more than colour.'); }
+      if (kind === 'decaf') { bump(5, 7, -1); reasons.push('Decaf browns faster and looks darker than it is: heat down 1 in minutes 5–7, and go by temperature more than colour.'); }
       const c = Number(charge) || 120;
       if (c < 150) { for (let m = 0; m < fan.length; m++) fan[m] = Math.max(4, fan[m] - 1); reasons.push(`A smaller charge (${c} g) needs less air: fan 1 lower throughout so the beans still heat up.`); }
       const fcSec = 480;
       let dtr = START_DTR[target.id] || 16;
       if (kind === 'natural' || kind === 'anaerobic') { dtr -= 1; reasons.push(`${kind === 'natural' ? 'Naturals' : 'Anaerobic coffees'} develop flavour quickly and can taste baked or boozy if stretched: about 1% less development than a washed coffee at the same level.`); }
       const dropSec = Math.round(fcSec / (1 - dtr / 100) / 5) * 5;
-      const heating = Math.min(RA_SLOTS - 3, Math.max(9, Math.ceil((dropSec + 20) / 60)));
+      // The program runs well past the planned drop: Auto Stop or your cool button ends the roast, not the program
+      const heating = Math.min(RA_SLOTS - 3, Math.max(12, Math.ceil((dropSec + 150) / 60)));
       while (heat.length < heating) { heat.push(heat[heat.length - 1]); fan.push(fan[fan.length - 1]); }
       heat.length = heating; fan.length = heating;
-      reasons.push(`Aiming for ${target.name}: first crack around 8:00, drop around ${formatShortTime(dropSec)} (about ${dtr}% development) at about ${fmtRoastTemp(target.f)}. The heater switches off at ${heating}:00 as a safety net.`);
+      reasons.push(`Aiming for ${target.name}: first crack around 8:00–9:00, start cooling at about ${fmtRoastTemp(target.f)} (about ${dtr}% development, around ${formatShortTime(dropSec)} if the crack is on time). End it with Auto Stop or the cool button; the heater keeps going to ${heating}:00 so a slow roast isn't cut off short of the target.`);
       return { fan, heat, coolFan: 9, fcSec, dropSec, reasons };
     }
     // Best starting point: your profile for this coffee, your on-target profile for a similar one, or a generated starter
@@ -8522,7 +8524,14 @@
       const endRor = rate(drop - 45, drop - 5);
       if (preRor == null || fcRor == null || !post.length) return null;
       const minRor = Math.min(...post);
+      // A stall before the crack: the climb nearly stops for a minute or more in the 3 minutes before it
+      let preStall = null;
+      for (let t = Math.max(240, fc - 180); t + 60 <= fc; t += 15) {
+        const v = rate(t, t + 60);
+        if (v != null && v < 8 && (!preStall || v < preStall.ror)) preStall = { from: t, to: t + 60, ror: Math.round(v) };
+      }
       return {
+        preStall,
         preRor: r(preRor), fcRor: r(fcRor), minRor: r(minRor), endRor: r(endRor),
         risingIntoFc: fcRor > preRor + 3,
         crash: early.length > 0 && Math.min(...early) < preRor * 0.4 && preRor - Math.min(...early) >= 10,
@@ -8573,8 +8582,11 @@
       }
 
       // 1. When first crack arrives: aim for roughly 7:00-8:45
+      const ror = rorShape(batch);
       let fcPlan = fc;
-      if (fc && fc < 420) {
+      if (fc && fc > 540 && ror && ror.preStall) {
+        fcPlan = 510; // late because it stalled: fixed by holding the heat (below), not by more heat everywhere
+      } else if (fc && fc < 420) {
         bump(3, Math.floor(fc / 60) - 1, -1, `First crack came early (${mm(fc)}). Heat down 1 in the middle minutes slows browning, aiming for about 7:30.`);
         fcPlan = 450;
       } else if (fc && fc > 540) {
@@ -8584,6 +8596,7 @@
 
       // 2. Where to drop for the target level
       let dropPlan = null, lateCut = null;
+      const extCells = new Set();
       if (fc && drop && drop > fc) {
         if (fcT && dropT && dropT > fcT) {
           const rate = (dropT - fcT) / (drop - fc);
@@ -8603,15 +8616,33 @@
         reasons.push(`It finished ${Math.abs(gap)} step${Math.abs(gap) === 1 ? '' : 's'} ${gap > 0 ? 'darker' : 'lighter'} than ${target.name}. Log first crack and drop times on the batch for a timed suggestion.`);
       }
 
-      // 3. Heater off just after the planned drop, as a safety net
+      // 2a. Too little time after first crack, even at the right temperature
+      if (fc && drop && drop > fc && gap <= 0) {
+        const dtrNow = (drop - fc) / drop * 100;
+        if (dtrNow < 13) {
+          const want = Math.round(fcPlan / 0.85);
+          reasons.push(`Only ${dtrNow.toFixed(0)}% of the roast came after first crack (about ${mm(drop - fc)}). Light roasts with under about 13% often taste sour or grassy: aim for about 15%, around ${mm(want)} if first crack comes at ${mm(fcPlan)}, and if the temperature gets to ${target.name} first, the heat after the crack is too high.`);
+          dropPlan = Math.max(dropPlan || 0, want);
+        }
+      }
+
+      // 2b. The program ran out before the beans got there (the roaster cools when the heating minutes end)
+      const shortDev = fc && drop && drop > fc && (drop - fc) / drop < 0.13;
+      const endedByProgram = drop && dropT && Math.abs(drop - base.heat.length * 60) <= 20 && (dropT < targetT - 4 || shortDev);
+      if (endedByProgram) reasons.push(`The profile's heating time ended at ${base.heat.length}:00 and the roaster started cooling at ${fmtRoastTemp(dropT)}, ${dropT < targetT - 4 ? `before ${target.name} (about ${fmtRoastTemp(targetT)})` : 'only a minute after first crack'}. The new version runs longer, so Auto Stop or your cool button decides when it ends.`);
+      if (endedByProgram && !dropPlan && fc) dropPlan = Math.max(fc + 90, drop + 60);
+      else if (endedByProgram && dropPlan && dropT < targetT - 4) dropPlan = Math.max(dropPlan, drop + 60);
+
+      // 3. The heater's backstop
       if (dropPlan) {
-        const heating = Math.min(RA_SLOTS - 3, Math.max(Math.ceil((dropPlan + 20) / 60), Math.ceil(fcPlan / 60) + 1));
+        // A backstop about 2½ minutes past the planned drop: Auto Stop or the cool button ends the roast, the program shouldn't
+        const heating = Math.min(RA_SLOTS - 3, Math.max(Math.ceil((dropPlan + 150) / 60), Math.ceil(fcPlan / 60) + 3));
         if (heating < grid.heat.length) {
           grid.fan.length = heating; grid.heat.length = heating;
-          reasons.push(`Heater now switches off at ${heating}:00, just after the planned drop, so the roast can't run past ${target.name} if you're late.`);
+          reasons.push(`The heater now keeps going to ${heating}:00 as a backstop, about 2½ minutes past the planned drop. End the roast with Auto Stop or the cool button at ${target.name}.`);
         } else if (heating > grid.heat.length) {
-          while (grid.heat.length < heating) { grid.fan.push(grid.fan[grid.fan.length - 1]); grid.heat.push(grid.heat[grid.heat.length - 1]); changed.add(`heat:${grid.heat.length - 1}`); changed.add(`fan:${grid.fan.length - 1}`); }
-          reasons.push(`Added heating time up to ${heating}:00 so there's room to reach ${target.name}.`);
+          while (grid.heat.length < heating) { grid.fan.push(grid.fan[grid.fan.length - 1]); grid.heat.push(Math.min(7, grid.heat[grid.heat.length - 1])); changed.add(`heat:${grid.heat.length - 1}`); changed.add(`fan:${grid.fan.length - 1}`); extCells.add(`heat:${grid.heat.length - 1}`); extCells.add(`fan:${grid.fan.length - 1}`); }
+          reasons.push(`The heater now keeps going to ${heating}:00 as a backstop, so a slow roast isn't cut off before ${target.name}. End it with Auto Stop or the cool button.`);
         }
       }
 
@@ -8622,10 +8653,19 @@
       }
 
       // 3b. The temperature curve: it should keep slowing through first crack (no stall, no late speed-up)
-      const ror = rorShape(batch);
       if (ror && fc) {
         const m0 = Math.floor(fc / 60);
-        if (ror.risingIntoFc) {
+        if (ror.preStall) {
+          const s0 = Math.max(3, Math.floor(ror.preStall.from / 60)), s1 = Math.min(grid.heat.length - 1, Math.max(s0, Math.floor(ror.preStall.to / 60)));
+          let any = false;
+          for (let m = s0; m <= s1; m++) {
+            const prev = m > 0 ? grid.heat[m - 1] : grid.heat[m];
+            const want = Math.min(9, Math.max(grid.heat[m], prev));
+            if (want !== grid.heat[m]) { grid.heat[m] = want; changed.add(`heat:${m}`); any = true; }
+          }
+          if (any) reasons.push(`The climb stalled before first crack (down to ${ror.preStall.ror}°F/min around ${mm(ror.preStall.from)}–${mm(ror.preStall.to)}). Heat holds up through minute${s0 === s1 ? '' : 's'} ${s0}${s0 === s1 ? '' : '–' + s1} instead of dropping, so the beans carry their momentum into the crack.${fc > 540 ? ` That's also why first crack came late (${mm(fc)}).` : ''}`);
+        }
+        if (ror.risingIntoFc && !ror.preStall) {
           const from = Math.max(3, m0 - 2), to = Math.max(from, m0 - 1);
           bump(from, to, -1, `The temperature was climbing faster going into first crack (${ror.preRor}→${ror.fcRor}°F/min) instead of slowing. Heat down 1 at ${from}:00–${to + 1}:00 lets it ease into the crack.`);
         }
@@ -8648,7 +8688,7 @@
       const sour = brews.filter(b => b.taste === 'sour').length, bitter = brews.filter(b => b.taste === 'bitter').length;
       if (sour >= 2 && sour > bitter && gap <= 0) notes.push(`${sour} cups tasted sour. If your grind and water are dialed in, that points to underdevelopment: aim 15–20 s past the planned drop.`);
       if (bitter >= 2 && bitter > sour && gap >= 0) notes.push(`${bitter} cups tasted bitter. Consider aiming one step lighter than ${target.name}.`);
-      const onTarget = !!actual && !gap && !changed.size && grid.heat.length === base.heat.length;
+      const onTarget = !!actual && !gap && !shortDev && [...changed].every(k => extCells.has(k)) && grid.heat.length >= base.heat.length;
 
       const charge = Number(batch.greenG) || 0;
       const outG = charge ? Math.round(charge * (1 - target.loss / 100)) : 0;
