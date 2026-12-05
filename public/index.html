@@ -2403,6 +2403,7 @@
 
     function grindText(profile) {
       const grinder = getGrinder();
+      if (profile.myGrind && profile.myGrind.grinder === prefs.grinder) return `${profile.myGrind.value}${grinder.unit && !/[a-z]/i.test(profile.myGrind.value) ? ' ' + grinder.unit : ''}`;
       if (prefs.grinder === 'k6' && profile.grind) return profile.grind;
       const range = getK6Range(profile);
       if (!range) return profile.grind || '—';
@@ -6899,6 +6900,7 @@
     }
 
     let recipeFromBrewId = '';
+    let recipeFromBrewGrind = null;
     // For other grinders, show what the K6 range means on yours
     function updateRecipeGrindHint() {
       const el = document.getElementById('rc-grind-hint');
@@ -6906,7 +6908,8 @@
       const a = parseInt(document.getElementById('rc-k6-min').value, 10), b = parseInt(document.getElementById('rc-k6-max').value, 10);
       const g = getGrinder();
       if (prefs.grinder === 'k6' || !Number.isFinite(a) || !Number.isFinite(b)) { el.classList.add('hidden'); return; }
-      el.textContent = `On your ${g.name}: about ${convertK6(Math.min(a, b))}–${convertK6(Math.max(a, b))}${g.unit ? ' ' + g.unit : ''}.`;
+      const lo = convertK6(Math.min(a, b)), hi = convertK6(Math.max(a, b));
+      el.textContent = `On your ${g.name}: about ${lo === hi ? lo : `${lo}–${hi}`}${g.unit ? ' ' + g.unit : ''}.`;
       el.classList.remove('hidden');
     }
     // Grinder setting (in the grinder the brew was logged with) back to K6 clicks
@@ -6929,7 +6932,8 @@
       set('rc-ratio', b.ratio);
       const n = grindNumber(b);
       const k = n != null ? Math.round(grindToK6(n, b.grinder || 'k6')) : null;
-      if (k != null && k >= 40 && k <= 160) { set('rc-k6-min', k - 2); set('rc-k6-max', k + 2); }
+      // Exactly the grind used, not a range around it
+      if (k != null && k >= 40 && k <= 160) { set('rc-k6-min', k); set('rc-k6-max', k); recipeFromBrewGrind = { grinder: b.grinder || 'k6', value: String(b.k6Clicks).trim(), k6: k }; }
       else if (b.k6Clicks) {
         // Don't quietly keep the recipe's range: say the grind couldn't be read
         const err = document.getElementById('rc-error');
@@ -6948,7 +6952,7 @@
     }
 
     function openRecipeModal(editId, baseProfile) {
-      recipeFromBrewId = '';
+      recipeFromBrewId = ''; recipeFromBrewGrind = null;
       const recipe = editId ? state.customRecipes.find(r => r.id === editId) : null;
       const base = recipe || baseProfile || getActiveProfile();
       document.getElementById('rc-edit-id').value = recipe ? recipe.id : '';
@@ -7026,6 +7030,8 @@
       const editId = val('rc-edit-id');
       const existing = editId && state.customRecipes.find(r => r.id === editId);
       const recipe = existing || { id: newId('recipe'), isCustom: true };
+      // Editing the grind away from the brew's setting drops the as-typed value
+      if (existing && recipe.myGrind && (k6Min !== recipe.k6Min || k6Max !== recipe.k6Max)) delete recipe.myGrind;
       Object.assign(recipe, {
         name: name.slice(0, 80),
         brewer,
@@ -7041,7 +7047,7 @@
         tempF: Math.round(tempC * 9 / 5 + 32),
         k6Min,
         k6Max,
-        grind: `${k6Min}–${k6Max} clicks`,
+        grind: k6Min === k6Max ? `${k6Min} clicks` : `${k6Min}–${k6Max} clicks`,
         agitation: 'As written in your recipe',
         notes: notes || 'Your custom recipe.',
         steps: [
@@ -7050,6 +7056,8 @@
         ]
       });
       if (!existing && recipeFromBrewId) recipe.fromBrewId = recipeFromBrewId;
+      // Keep the setting as typed on your grinder, while the K6 numbers still match it
+      if (recipeFromBrewGrind && k6Min === recipeFromBrewGrind.k6 && k6Max === recipeFromBrewGrind.k6) recipe.myGrind = { grinder: recipeFromBrewGrind.grinder, value: recipeFromBrewGrind.value };
       const fromBrew = !existing && recipeFromBrewId;
       recipeFromBrewId = '';
       touchItem('recipe', recipe);
