@@ -4942,10 +4942,26 @@
       return all.slice().sort((a, b) => score(a) - score(b))[0];
     }
 
+    // Newest batch you roasted yourself and haven't finished, from one green coffee if given
+    function latestOwnBatch(greenId) {
+      return state.savedRoasts.filter(r => !isBag(r) && !r.finished && (!greenId || r.greenId === greenId))
+        .sort((a, b) => new Date(b.roastedAt) - new Date(a.roastedAt))[0] || null;
+    }
     function brewFromRoaster() {
-      const saved = state.lastSavedRoastId && state.savedRoasts.find(r => r.id === state.lastSavedRoastId);
+      // The batch saved in this visit, else (after the app was reopened) the newest batch of the green picked, else the newest batch
+      const gSel = document.getElementById('roast-green-select');
+      const saved = (state.lastSavedRoastId && state.savedRoasts.find(r => r.id === state.lastSavedRoastId))
+        || (gSel && gSel.value && latestOwnBatch(gSel.value)) || latestOwnBatch();
       if (saved) loadSavedRoastIntoPourOver(saved.id);
-      else sendRoastToPourOver();
+      else {
+        // Not from a saved batch: don't leave the last bean in Bean used
+        state.linkedRoastId = '';
+        document.getElementById('brew-bean-name').value = '';
+        sendRoastToPourOver();
+        renderBrewBatchSelect();
+        updateBrewLogMeta();
+        saveLastBrew();
+      }
     }
 
     function loadSavedRoastIntoPourOver(roastId) {
@@ -8215,6 +8231,18 @@
       if (!g) return;
       const scale = (scaleId && ROAST_SCALE.find(x => x.id === scaleId)) || greenTarget(g);
       applyStartBrew(g, scale, { fromGreenId: g.id });
+      // Bean used follows this coffee: keep a linked batch of it, else its newest batch, else just its name
+      const linked = state.linkedRoastId && state.savedRoasts.find(r => r.id === state.linkedRoastId);
+      if (!linked || linked.greenId !== g.id) {
+        const batch = latestOwnBatch(g.id);
+        state.linkedRoastId = batch ? batch.id : '';
+        const bean = document.getElementById('brew-bean-name');
+        if (bean) bean.value = batch ? batch.title : g.name;
+        renderBrewBatchSelect();
+        renderRoastBrewTip(getActiveProfile(), state.customRatio || getActiveProfile().defaultRatio);
+        updateBrewLogMeta();
+        saveLastBrew();
+      }
     }
     // A bag of roasted beans you bought, read like a green coffee's details
     const BAG_LEVEL_SCALE = { nordic: 'city-minus', light: 'city', medium: 'full-city', dark: 'french' };
