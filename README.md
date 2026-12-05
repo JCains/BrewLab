@@ -69,6 +69,9 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Roast companion:** Fan/Power profiles, first-crack and DTR tracking, and weight-loss calculation.
   Import a profile from the roaster's app as a CSV file or a screenshot (read on your device), and
   download any profile back for the roaster's app.
+- **Log a roast from the roaster app:** a screenshot of the app's Roast Summary graph fills in first crack,
+  drop, their temperatures, DTR and the fan and heat you actually ran (read on your device by colour and
+  position). Add the profile file too and it shows where you changed settings by hand.
 - **Roast level:** names the level (City to French) from drop temperature and weight loss.
 - **Profile coach:** pick a logged roast and the level you're aiming for; it suggests a v2 minute by
   minute, with the reasons.
