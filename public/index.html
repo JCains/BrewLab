@@ -1258,6 +1258,7 @@
           <input id="sp-charge" type="number" min="50" max="250" step="1" oninput="renderStartProfile()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm font-mono bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700" />
         </label>
       </div>
+      <div id="sp-range"></div>
       <div id="sp-out" class="space-y-3"></div>
       <div class="flex flex-wrap gap-2 pt-1">
         <button onclick="useStartProfile(false)" class="flex-1 min-h-[44px] px-4 rounded-xl bg-crema-500 hover:bg-crema-600 text-white text-sm font-semibold">Use this profile</button>
@@ -7449,8 +7450,16 @@
     }
 
     // Target level for a green: the middle of the seller's range, else City+
+    function greenRange(g) {
+      const i = id => ROAST_SCALE.findIndex(x => x.id === id);
+      let a = i(g.roastMin), b = i(g.roastMax);
+      if (a <= 0 && b <= 0) return [];
+      if (a <= 0) a = b; if (b <= 0) b = a;
+      return ROAST_SCALE.slice(Math.min(a, b), Math.max(a, b) + 1);
+    }
     function greenTarget(g) {
       const i = id => ROAST_SCALE.findIndex(x => x.id === id);
+      if (i(g.targetLevel) > 0) return ROAST_SCALE[i(g.targetLevel)];
       const a = i(g.roastMin), b = i(g.roastMax);
       if (a > 0 && b > 0) return ROAST_SCALE[Math.round((Math.min(a, b) + Math.max(a, b)) / 2)];
       if (a > 0 || b > 0) return ROAST_SCALE[Math.max(a, b)];
@@ -7467,13 +7476,16 @@
       reasons.push('Starts from a gentle ramp: heat climbing from 2 to 7 by minute 5, fan high early to keep the beans moving while they are heavy and wet, then easing off.');
       if (alt && alt >= 1800) { bump(2, 5, 1); reasons.push(`Grown high (about ${Math.round(alt)} m), so the beans are dense: heat up 1 in minutes 2–5 to get through drying and browning.`); }
       else if (alt && alt < 1200) { bump(3, 6, -1); reasons.push(`Grown low (about ${Math.round(alt)} m), so the beans are softer and take heat fast: heat down 1 in minutes 3–6.`); }
+      if (kind === 'washed') { bump(6, 7, 1); reasons.push('Washed coffees are dense and clean, with less fruit sugar on the bean: they take heat well, so heat up 1 in minutes 6–7 to carry momentum into first crack and bring out sweetness and clarity.'); }
+      if (!kind) reasons.push("Process unknown, so this is a middle-of-the-road ramp. Add the process (washed or natural makes the biggest difference) for a better fit.");
       if (kind === 'natural' || kind === 'honey' || kind === 'anaerobic') { bump(7, 9, -1); reasons.push(`${kind === 'natural' ? 'Naturals' : kind === 'honey' ? 'Honeys' : 'Anaerobic and experimental coffees'} carry more sugar and run hot near first crack: heat down 1 in minutes 7–9 for a gentler finish and less risk of scorching.`); }
       if (kind === 'wet-hulled') { bump(2, 4, -1); reasons.push('Wet-hulled beans are lower in density and moister: gentler heat in minutes 2–4 so the outside does not race ahead.'); }
       if (kind === 'decaf') { bump(6, 9, -1); reasons.push('Decaf browns faster and looks darker than it is: heat down 1 from minute 6, and go by temperature more than colour.'); }
       const c = Number(charge) || 120;
       if (c < 150) { for (let m = 0; m < fan.length; m++) fan[m] = Math.max(4, fan[m] - 1); reasons.push(`A smaller charge (${c} g) needs less air: fan 1 lower throughout so the beans still heat up.`); }
       const fcSec = 480;
-      const dtr = START_DTR[target.id] || 16;
+      let dtr = START_DTR[target.id] || 16;
+      if (kind === 'natural' || kind === 'anaerobic') { dtr -= 1; reasons.push(`${kind === 'natural' ? 'Naturals' : 'Anaerobic coffees'} develop flavour quickly and can taste baked or boozy if stretched: about 1% less development than a washed coffee at the same level.`); }
       const dropSec = Math.round(fcSec / (1 - dtr / 100) / 5) * 5;
       const heating = Math.min(RA_SLOTS - 3, Math.max(9, Math.ceil((dropSec + 20) / 60)));
       while (heat.length < heating) { heat.push(heat[heat.length - 1]); fan.push(fan[fan.length - 1]); }
@@ -7527,13 +7539,18 @@
       if (!g) return;
       startState.greenId = greenId; startState.target = greenTarget(g); startState.fresh = false;
       const tSel = document.getElementById('sp-target');
-      tSel.innerHTML = ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}">${escapeHTML(x.name)}</option>`).join('');
+      const inRange = greenRange(g), opt = x => `<option value="${x.id}">${escapeHTML(x.name)}</option>`;
+      const others = ROAST_SCALE.slice(1, 7).filter(x => !inRange.includes(x));
+      tSel.innerHTML = inRange.length
+        ? `<optgroup label="Seller's range">${inRange.map(opt).join('')}</optgroup><optgroup label="Outside the seller's range">${others.map(opt).join('')}</optgroup>`
+        : ROAST_SCALE.slice(1, 7).map(opt).join('');
       tSel.value = startState.target.id;
       document.getElementById('sp-charge').value = Number(document.getElementById('green-weight-input').value) || 120;
       document.getElementById('sp-title').textContent = `Starting Profile: ${g.name}`;
       renderStartProfile();
       document.getElementById('start-modal').classList.remove('hidden');
     }
+    function pickStartTarget(id) { document.getElementById('sp-target').value = id; renderStartProfile(); }
     function closeStartProfile() { document.getElementById('start-modal').classList.add('hidden'); }
     function renderStartProfile() {
       const g = state.savedGreens.find(x => x.id === startState.greenId);
@@ -7543,7 +7560,14 @@
       const r = suggestStart(g, { target: startState.target, fresh: startState.fresh, charge });
       startState.result = r;
       const src = { keeper: 'Your profile for this coffee', similar: 'From your roasts of a similar coffee', generated: 'Generated from the bean details' }[r.source];
-      const range = g.roastMin || g.roastMax ? `Seller's range: ${[g.roastMin, g.roastMax].filter(Boolean).map(id => roastScaleName(id)).join(' to ')}. ` : '';
+      const range = g.roastMin || g.roastMax ? `Seller's range: ${[...new Set([g.roastMin, g.roastMax].filter(Boolean))].map(id => roastScaleName(id)).join(' to ')}. ` : '';
+      const inRange = greenRange(g);
+      const where = (x, i) => inRange.length === 1 ? 'recommended' : i === 0 ? 'lighter end' : i === inRange.length - 1 ? 'darker end' : 'middle';
+      const taste = { 'city-minus': 'brightest, most acidity', city: 'bright and floral', 'city-plus': 'bright with more sweetness', 'full-city': 'sweet and balanced, more body', 'full-city-plus': 'rich, chocolate, some roast', french: 'bold and roasty' };
+      document.getElementById('sp-range').innerHTML = inRange.length ? `<p class="text-[11px] font-semibold mb-1.5">Pick a level in the seller's range</p><div class="flex flex-wrap gap-2">${inRange.map((x, i) => {
+        const on = x.id === startState.target.id;
+        return `<button type="button" onclick="pickStartTarget('${x.id}')" aria-pressed="${on}" class="text-left min-h-[44px] px-3 py-1.5 rounded-xl border text-xs ${on ? 'border-crema-500 bg-crema-500/15' : 'border-parchment-200 dark:border-espresso-700 hover:border-crema-500'}"><span class="font-semibold">${escapeHTML(x.name)}</span> <span class="text-espresso-700/70 dark:text-parchment-300/70">· ${where(x, i)}</span><br><span class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">${taste[x.id] || ''}</span></button>`;
+      }).join('')}</div>${inRange.includes(startState.target) ? '' : `<p class="mt-1.5 text-[11px] text-amber-700 dark:text-amber-400">${escapeHTML(startState.target.name)} is outside the seller's range.</p>`}` : '';
       const missing = [!processKind(g.process) && 'process', !g.altMin && 'altitude', !(g.roastMin || g.roastMax) && 'roast range'].filter(Boolean);
       const lv = r.source === 'generated' ? r : presetMinutes(r.preset);
       const head = lv.fan.map((_, i) => `<th scope="col" class="px-1 py-1 font-normal text-espresso-700/70 dark:text-parchment-300/70">${i}</th>`).join('');
@@ -7584,6 +7608,7 @@
         state.customPresets.push(preset);
         persistData();
       }
+      if (g.targetLevel !== startState.target.id) { g.targetLevel = startState.target.id; touchItem('green', g); persistData(); }
       document.getElementById('roast-green-select').value = g.id;
       if (g.origin) document.getElementById('roast-origin-select').value = g.origin;
       selectSR900Preset(preset.id);

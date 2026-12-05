@@ -87,7 +87,7 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   origin, process, altitude, variety and the recommended roast range.
 - **Starting profile for a new green coffee:** BrewLab uses the best information it has: your own profile for
   that coffee, then a profile that hit the target on a similar coffee you've roasted (same process, similar
-  region and altitude), then a starter built from the bean's details with each adjustment explained. Use it,
+  region and altitude), then a starter built from the bean's details (altitude, washed vs natural and other processes, charge size) with each adjustment explained. Pick any level in the seller's recommended range; BrewLab remembers your choice for that coffee. Use it,
   or download it for the roaster app, then log the roast and the coach takes over.
 - **Simple mode:** if you don't roast, hide the roaster entirely (**Settings**).
 
