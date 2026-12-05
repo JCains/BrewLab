@@ -80,6 +80,8 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   small change. Mark the profile as yours for that green coffee and BrewLab loads it when you pick that
   coffee. Later roasts on the same profile are compared with the on-target one to show drift.
 - **Brew this batch:** suggests water temperature, ratio, grind and agitation for the batch's roast level.
+- **Roaster tabs:** the roaster screen is split into tabs in the order you work: Green, Profile, Roast,
+  Coach and Results. BrewLab remembers the last one you used.
 - **Profile versions:** copy any profile as "v2", change one thing, and compare.
 - **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
 - **Profile versions:** your own profiles come first, newest on the left. When a newer version's roast lands
