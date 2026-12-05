@@ -290,6 +290,14 @@
         </div>
       </nav>
       <div id="bpanel-recipe" role="tabpanel" aria-labelledby="bstep-recipe" data-group="brew" data-step="recipe" class="rpanel space-y-6 hidden">
+      <!-- Bought beans: add the bag from a photo or screenshot for a starting brew -->
+      <div class="flex items-center justify-between gap-3 p-4 rounded-2xl bg-crema-500/10 border border-crema-500/30">
+        <div class="min-w-0 text-xs">
+          <p class="font-semibold text-sm">Bought a bag of beans?</p>
+          <p class="text-espresso-700/80 dark:text-parchment-300/80">Add it from a photo or screenshot of the bag or shop page, and BrewLab makes a starting brew recipe for it.</p>
+        </div>
+        <button onclick="openEditEntryModal('bag')" class="shrink-0 inline-flex items-center gap-1.5 px-3 min-h-[44px] rounded-xl text-xs font-semibold bg-crema-500 hover:bg-crema-600 text-white"><i data-lucide="plus-circle" class="w-4 h-4"></i> Add a bag</button>
+      </div>
       <!-- Top Filter Matrix: Origin Region & Roast Level -->
       <div class="bg-white dark:bg-espresso-900 rounded-2xl p-5 border border-parchment-200 dark:border-espresso-800 shadow-sm space-y-5">
         <div class="flex flex-row items-center justify-between gap-2 border-b border-parchment-100 dark:border-espresso-800 pb-4">
@@ -640,7 +648,10 @@
                 <span id="brew-log-feedback" role="status" class="text-[11px] font-mono text-crema-600 dark:text-crema-400 font-semibold"></span>
               </div>
               <div>
-                <label for="brew-batch-select" class="sr-only">Bean used</label>
+                <div class="flex items-center justify-between gap-2 mb-1">
+                  <label for="brew-batch-select" class="text-[11px] font-semibold">Bean used</label>
+                  <button type="button" onclick="openEditEntryModal('bag')" class="text-[11px] font-semibold text-crema-700 dark:text-crema-400 hover:underline">+ Add a bag</button>
+                </div>
                 <select id="brew-batch-select" onchange="handleBrewBatchSelect(this.value)" class="w-full px-3 py-2.5 rounded-xl text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500">
                   <option value="">Not from a saved bean</option>
                 </select>
