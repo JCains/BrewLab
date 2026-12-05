@@ -1546,12 +1546,13 @@
         </div>
         <div>
           <label for="rc-k6-min" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Grind (K6 clicks, from)</label>
-          <input id="rc-k6-min" type="number" min="30" max="160" value="85" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 font-mono" />
+          <input id="rc-k6-min" type="number" min="30" max="160" value="85" oninput="updateRecipeGrindHint()" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 font-mono" />
         </div>
         <div>
           <label for="rc-k6-max" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Grind (K6 clicks, to)</label>
-          <input id="rc-k6-max" type="number" min="30" max="160" value="90" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 font-mono" />
+          <input id="rc-k6-max" type="number" min="30" max="160" value="90" oninput="updateRecipeGrindHint()" class="w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 font-mono" />
         </div>
+        <p id="rc-grind-hint" class="col-span-2 -mt-1 text-[11px] text-espresso-700/80 dark:text-parchment-300/80 hidden"></p>
         <div class="col-span-2">
           <span class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Good for roast levels</span>
           <div id="rc-roasts" class="flex flex-wrap gap-2"></div>
@@ -5227,7 +5228,11 @@
     }
 
     // Turns a grind note like "83", "1R + 20" or an Ode "4.1" into a number
+    const K6_CLICKS_PER_TURN = 60; // 80 clicks = 1R + 20
     function grindNumber(b) {
+      // K6 notes in turns: "1R + 20", "1R20", "1 R + 20 clicks"
+      const rot = String(b.k6Clicks ?? '').match(/(\d+)\s*R\s*\+?\s*(\d+)?/i);
+      if (rot && (b.grinder || 'k6') === 'k6') return Number(rot[1]) * K6_CLICKS_PER_TURN + (Number(rot[2]) || 0);
       const m = String(b.k6Clicks ?? '').match(/\d+(?:\.\d+)?/);
       if (!m) return null;
       const n = Number(m[0]);
@@ -6894,6 +6899,16 @@
     }
 
     let recipeFromBrewId = '';
+    // For other grinders, show what the K6 range means on yours
+    function updateRecipeGrindHint() {
+      const el = document.getElementById('rc-grind-hint');
+      if (!el) return;
+      const a = parseInt(document.getElementById('rc-k6-min').value, 10), b = parseInt(document.getElementById('rc-k6-max').value, 10);
+      const g = getGrinder();
+      if (prefs.grinder === 'k6' || !Number.isFinite(a) || !Number.isFinite(b)) { el.classList.add('hidden'); return; }
+      el.textContent = `On your ${g.name}: about ${convertK6(Math.min(a, b))}–${convertK6(Math.max(a, b))}${g.unit ? ' ' + g.unit : ''}.`;
+      el.classList.remove('hidden');
+    }
     // Grinder setting (in the grinder the brew was logged with) back to K6 clicks
     function grindToK6(n, grinderId) {
       const g = GRINDERS[grinderId] || GRINDERS.k6;
@@ -6913,10 +6928,15 @@
       set('rc-brewer', base.brewer);
       set('rc-ratio', b.ratio);
       const n = grindNumber(b);
-      if (n != null) {
-        const k = Math.round(grindToK6(n, b.grinder || 'k6'));
-        if (k >= 50 && k <= 140) { set('rc-k6-min', k - 2); set('rc-k6-max', k + 2); }
+      const k = n != null ? Math.round(grindToK6(n, b.grinder || 'k6')) : null;
+      if (k != null && k >= 40 && k <= 160) { set('rc-k6-min', k - 2); set('rc-k6-max', k + 2); }
+      else if (b.k6Clicks) {
+        // Don't quietly keep the recipe's range: say the grind couldn't be read
+        const err = document.getElementById('rc-error');
+        err.textContent = `Couldn't read the grind "${b.k6Clicks}" from this brew, so the grind below is still the recipe's. Change it to what you used.`;
+        err.classList.remove('hidden');
       }
+      updateRecipeGrindHint();
       // The time it really took, when it was timed
       const lastPour = Math.max(0, ...base.steps.map(x => x.timeSec));
       if (b.brewSeconds >= 60 && b.brewSeconds <= 600 && b.brewSeconds > lastPour + 20) set('rc-total', formatShortTime(b.brewSeconds));
@@ -6945,6 +6965,7 @@
       const range = getK6Range(base) || [85, 90];
       document.getElementById('rc-k6-min').value = range[0];
       document.getElementById('rc-k6-max').value = range[1];
+      updateRecipeGrindHint();
       document.getElementById('rc-notes').value = recipe ? recipe.notes : '';
       document.getElementById('rc-roasts').innerHTML = ROAST_LEVELS.filter(r => r.id !== 'all').map(r => `
         <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-parchment-200 dark:border-espresso-700 cursor-pointer">
