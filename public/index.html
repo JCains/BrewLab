@@ -835,7 +835,7 @@
             <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80">Log a roast from the roaster app, pick the level you're aiming for, and the coach suggests the next version, minute by minute, to send to your roaster's app. Roast it, log it, and repeat.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label class="block text-xs font-semibold">Roast to learn from
-                <select id="coach-batch" onchange="renderCoach()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
+                <select id="coach-batch" onchange="coachFollowPreset = false; renderCoach()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
               </label>
               <label class="block text-xs font-semibold">Aim for
                 <select id="coach-target" onchange="coachTargetPicked = true; renderCoach()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
@@ -3559,6 +3559,8 @@
       renderSR900Details();
       calculateRoastMetrics();
       updateRoastTimerUI();
+      coachFollowPreset = true;
+      renderCoach();
     }
 
     // Roast times are typed as m:ss (like the roaster app shows), or plain seconds
@@ -7304,6 +7306,7 @@
     const LEVEL_TO_SCALE = { nordic: 'city', light: 'city-plus', medium: 'full-city', dark: 'full-city-plus' };
     let coachTargetPicked = false;
     let coachSelectId = '';
+    let coachFollowPreset = false; // once a profile is picked on the roast card, the coach follows it
     const coachShowAgain = {};
     function coachAgain(id) { coachShowAgain[id] = true; renderCoach(); }
     function coachDownload(presetId) { selectSR900Preset(presetId); downloadRoasterAppProfile(); }
@@ -7415,12 +7418,39 @@
       if (!batches.length) {
         batchSel.innerHTML = '<option value="">No roasts logged yet</option>';
         targetSel.innerHTML = '';
-        out.innerHTML = `<p class="${sub}">Log a roast below (import its summary screenshot first, then save the batch with its weights, first crack, drop and drop temperature). The coach then suggests what to change next time.</p>`;
+        out.innerHTML = `<p class="${sub}">After a roast, tap “Log a roast from the roaster app” on the batch card (summary screenshot, profile file and weights). The coach then suggests what to change next time.</p>`;
         return;
       }
-      const keep = coachSelectId || batchSel.value;
+      const presetsAll = getAllSR900Presets();
+      const active = getActivePreset();
+      let keep = coachSelectId || batchSel.value;
+      let readyFor = null;
+      if (coachSelectId) coachFollowPreset = false;
+      else if (coachFollowPreset && active) {
+        const mine = batches.find(r => roastPresetKey(r, presetsAll) === active.id);
+        if (mine) keep = mine.id; else readyFor = active;
+      }
       coachSelectId = '';
-      batchSel.innerHTML = batches.map(r => `<option value="${escapeHTML(r.id)}">${escapeHTML(r.title)} · ${escapeHTML(new Date(r.roastedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}${r.roastScale ? ` · ${escapeHTML(roastScaleName(r.roastScale))}` : ''}</option>`).join('');
+      batchSel.innerHTML = (readyFor ? `<option value="">Next roast with ${escapeHTML(readyFor.name)}</option>` : '') + batches.map(r => `<option value="${escapeHTML(r.id)}">${escapeHTML(r.title)} · ${escapeHTML(new Date(r.roastedAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }))}${r.roastScale ? ` · ${escapeHTML(roastScaleName(r.roastScale))}` : ''}</option>`).join('');
+      if (readyFor) {
+        batchSel.value = '';
+        targetSel.innerHTML = '';
+        targetSel.closest('label').classList.add('hidden');
+        const parent = readyFor.parentId && presetsAll.find(p => p.id === readyFor.parentId);
+        coachLast = null;
+        out.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-crema-500/10 border border-crema-500/30 text-xs space-y-1.5">
+            <p class="font-semibold">Ready for your first roast with <strong>${escapeHTML(readyFor.name)}</strong>.</p>
+            <p>Load it in the roaster app and roast, then log the roast here (summary screenshot, the ${escapeHTML(readyFor.name)} file and your weights). The coach ${parent ? `compares it with ${escapeHTML(parent.name)} and ` : ''}suggests the next version.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openRoastLog()" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-crema-500 hover:bg-crema-600 text-white text-xs sm:text-sm font-semibold"><i data-lucide="image" class="w-4 h-4"></i>Log a roast with ${escapeHTML(readyFor.name)}</button>
+            <button onclick="coachDownload('${escapeHTML(readyFor.id)}')" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-parchment-100 dark:bg-espresso-800 hover:bg-parchment-200 dark:hover:bg-espresso-700 text-xs sm:text-sm font-semibold"><i data-lucide="download" class="w-4 h-4"></i>Download for roaster app</button>
+          </div>`;
+        refreshIcons(out);
+        return;
+      }
+      targetSel.closest('label').classList.remove('hidden');
       batchSel.value = batches.some(r => r.id === keep) ? keep : batches[0].id;
       const batch = batches.find(r => r.id === batchSel.value);
       const presets = getAllSR900Presets();
@@ -8401,7 +8431,7 @@
         renderFilterPills,
         renderProfileCards,
         renderCalculatorAndSchedule,
-        () => selectSR900Preset(state.selectedPresetId),
+        () => { selectSR900Preset(state.selectedPresetId); coachFollowPreset = false; renderCoach(); },
         renderJournalView,
         renderBrewBatchSelect,
         renderBrewRating,
