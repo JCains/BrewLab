@@ -807,6 +807,7 @@
                 Rec. Charge: 115g–125g
               </span>
             </div>
+            <div id="cool-target-profile" role="note" class="cool-target hidden p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs space-y-1"></div>
 
             <!-- Visual SVG Curve Chart -->
             <div class="p-4 rounded-xl bg-parchment-50 dark:bg-espresso-950 border border-parchment-200 dark:border-espresso-800">
@@ -859,6 +860,7 @@
               <i data-lucide="calculator" class="w-5 h-5 text-crema-500"></i>
               <span>Batch Metrics & DTR Calculator</span>
             </h3>
+            <div id="cool-target-roast" role="note" class="cool-target hidden p-3.5 rounded-xl bg-sky-500/10 border border-sky-500/30 text-xs space-y-1"></div>
 
             <button onclick="openRoastLog()" class="w-full flex items-center gap-3 p-3.5 rounded-xl bg-crema-500/10 border border-crema-500/30 hover:bg-crema-500/20 text-left transition-colors">
               <i data-lucide="image" class="w-5 h-5 shrink-0 text-crema-600 dark:text-crema-400"></i>
@@ -3578,12 +3580,55 @@
       scrollActiveIntoRow(container, '[aria-pressed="true"]');
     }
 
+    // ---- When to start cooling: target temperature, DTR and the roaster app's Auto Stop ----
+    const AUTO_STOPS = [['Light', 410], ['City', 420], ['Medium', 430], ['Full City', 440], ['Vienna', 455], ['French', 470]];
+    const COOL_DTR = { 'first-crack': 12, 'city-minus': 13, city: 14, 'city-plus': 16, 'full-city': 18, 'full-city-plus': 19, french: 20, darker: 21 };
+    // Your probe's first crack against the card's 405°F, from the roasts you've logged
+    function probeOffsetF() {
+      const v = state.savedRoasts.filter(r => !isBag(r) && Number(r.fcTempF) > 370 && Number(r.fcTempF) < 440).map(r => Number(r.fcTempF)).sort((a, b) => a - b);
+      if (!v.length) return 0;
+      return Math.max(-15, Math.min(15, Math.round(v[v.length >> 1] - SCALE_FC_F)));
+    }
+    function coolTarget(preset, green) {
+      if (!preset) return null;
+      const scale = ROAST_SCALE.find(x => x.id === (preset.coachTarget || LEVEL_TO_SCALE[preset.roastLevel])) || ROAST_SCALE.find(x => x.id === 'city-plus');
+      const offset = probeOffsetF();
+      const tempF = scale.f + offset;
+      let dtr = COOL_DTR[scale.id] || 16;
+      const kind = green ? processKind(green.process) : '';
+      const notes = [];
+      if (['natural', 'anaerobic', 'honey'].includes(kind)) { dtr -= 1; notes.push(`${kind === 'honey' ? 'Honey' : kind === 'natural' ? 'Natural' : 'Anaerobic'}: about 1% less development, since these tend to reach first crack later and taste heavy when pushed.`); }
+      const fc = Number(preset.fcSec) || null;
+      const dropAt = fc ? Math.round(fc / (1 - dtr / 100) / 5) * 5 : null;
+      // Auto Stop: the setting nearest the target, and the next one above as a safety net
+      const near = AUTO_STOPS.map(([name, f]) => ({ name, f, d: f - tempF })).sort((a, b) => Math.abs(a.d) - Math.abs(b.d))[0];
+      const above = AUTO_STOPS.map(([name, f]) => ({ name, f })).find(a => a.f > tempF + 3);
+      let auto;
+      if (Math.abs(near.d) <= 3) auto = { use: true, text: `Auto Stop <strong>${near.name} (${near.f}°F)</strong> works for this: ${near.d === 0 ? 'right on' : `${Math.abs(near.d)}°F ${near.d < 0 ? 'short of' : 'past'}`} the target.` };
+      else auto = { use: false, text: `No Auto Stop setting is close (nearest: ${near.name} ${near.f}°F, ${Math.abs(near.d)}°F ${near.d < 0 ? 'lighter' : 'darker'}). Hit cool by hand at ${fmtRoastTemp(tempF)}${above ? `, with Auto Stop on <strong>${above.name} (${above.f}°F)</strong> as a safety net in case you miss it` : ''}.` };
+      return { scale, tempF, dtr, fc, dropAt, offset, auto, notes };
+    }
+    function renderCoolTarget() {
+      const preset = getActivePreset();
+      const gSel = document.getElementById('roast-green-select');
+      const green = gSel && gSel.value ? state.savedGreens.find(g => g.id === gSel.value) : null;
+      const t = coolTarget(preset, green);
+      const html = !t ? '' : `
+        <p class="font-semibold flex items-center gap-1.5"><i data-lucide="snowflake" class="w-4 h-4 text-sky-600 dark:text-sky-400"></i>Start cooling at about <span class="font-mono">${escapeHTML(fmtRoastTemp(t.tempF))}</span> for ${escapeHTML(t.scale.name)}, aiming for about ${t.dtr}% DTR</p>
+        ${t.fc ? `<p>If first crack comes around ${formatShortTime(t.fc)}, that's about <strong>${formatShortTime(t.dropAt)}</strong>. Whichever comes first, temperature or time, check the other: a hotter or cooler roast moves both.</p>` : `<p>Development after first crack: ${t.dtr}% of the roast means about ${Math.round(t.dtr / (100 - t.dtr) * 60)} s for every minute before the crack.</p>`}
+        <p>${t.auto.text}</p>
+        ${t.offset ? `<p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">Adjusted ${t.offset > 0 ? '+' : ''}${t.offset}°F for your probe: your logged first cracks read ${SCALE_FC_F + t.offset}°F against the usual ${SCALE_FC_F}°F.</p>` : ''}
+        ${t.notes.map(n => `<p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">${escapeHTML(n)}</p>`).join('')}`;
+      document.querySelectorAll('.cool-target').forEach(el => { el.innerHTML = html; el.classList.toggle('hidden', !t); refreshIcons(el); });
+    }
+
     function renderSR900Details() {
       const preset = getActivePreset();
       document.getElementById('sr900-curve-title').textContent = preset.name;
       document.getElementById('sr900-curve-desc').textContent = preset.desc;
       document.getElementById('sr900-charge-rec').textContent = `Rec. Charge: ${preset.charge}`;
       document.getElementById('sr900-tech-notes').textContent = preset.techNotes;
+      renderCoolTarget();
 
       // Render Steps Table (the cue moves under the phase on small screens)
       const tbody = document.getElementById('sr900-steps-body');
@@ -6673,6 +6718,7 @@
     document.getElementById('green-weight-input')?.addEventListener('input', () => updateRoastGreenNote());
 
     function onRoastGreenChange() {
+      setTimeout(renderCoolTarget, 0);
       const g = state.savedGreens.find(x => x.id === document.getElementById('roast-green-select').value);
       if (g && g.origin) document.getElementById('roast-origin-select').value = g.origin;
       const keeper = keeperPresetForGreen(g);
