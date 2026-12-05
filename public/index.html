@@ -4309,11 +4309,12 @@
         ...readRoastTemps(),
         roastScale: roastScaleInfo({ ...readRoastTemps(), loss: m.weightLoss }).primary?.id || '',
         ...(state.pendingAsRoasted && state.pendingAsRoasted.presetId === preset.id ? { asRoasted: { fan: state.pendingAsRoasted.fan, heat: state.pendingAsRoasted.heat, coolFan: state.pendingAsRoasted.coolFan } } : {}),
+        ...(state.pendingCurve ? { beanCurve: state.pendingCurve } : {}),
         notes: '',
         roastedAt: new Date().toISOString()
       };
       touchItem('roast', entry);
-      state.pendingAsRoasted = null;
+      state.pendingAsRoasted = null; state.pendingCurve = null;
       state.savedRoasts.unshift(entry);
       state.lastSavedRoastId = entry.id;
       document.getElementById('roast-next-step').classList.remove('hidden');
@@ -7672,6 +7673,7 @@
       persistData();
       selectSR900Preset(preset.id);
       state.pendingAsRoasted = sameLevels(asRoasted, presetMinutes(preset)) ? null : { ...asRoasted, presetId: preset.id };
+      state.pendingCurve = Array.isArray(g.curve) && g.curve.length > 20 ? g.curve : null;
       if (fcSec != null) document.getElementById('fc-time-input').value = formatShortTime(fcSec);
       document.getElementById('drop-time-input').value = formatShortTime(dropSec);
       document.getElementById('fc-temp-input').value = document.getElementById('rl-fc-temp').value;
@@ -8353,6 +8355,36 @@
     function coachDownload(presetId) { selectSR900Preset(presetId); downloadRoasterAppProfile(); }
     let coachLast = null;
 
+    // Rate of rise (°F/min) around first crack and the drop, from a batch's logged bean curve
+    function rorShape(batch) {
+      const c = Array.isArray(batch.beanCurve) ? batch.beanCurve : null;
+      const fc = Number(batch.fcSec) || null, drop = Number(batch.dropSec) || (c && c.length ? c[c.length - 1][0] : null);
+      if (!c || c.length < 20 || !fc || !drop || drop - fc < 45) return null;
+      // Linear between the nearest readings either side (the first-crack dot can hide a few)
+      const tAt = sec => {
+        let lo = null, hi = null;
+        for (const p of c) { if (p[0] <= sec && (!lo || p[0] > lo[0])) lo = p; if (p[0] >= sec && (!hi || p[0] < hi[0])) hi = p; }
+        if (!lo || !hi || hi[0] - lo[0] > 45) return null;
+        return hi[0] === lo[0] ? lo[1] : lo[1] + (hi[1] - lo[1]) * (sec - lo[0]) / (hi[0] - lo[0]);
+      };
+      const rate = (a, b) => { const fa = tAt(a), fb = tAt(b); return fa == null || fb == null || b <= a ? null : (fb - fa) / ((b - a) / 60); };
+      const r = v => v == null ? null : Math.round(v);
+      const preRor = rate(fc - 120, fc - 60), fcRor = rate(fc - 30, fc + 30);
+      const early = [];
+      for (let t = fc - 15; t + 30 <= Math.min(drop - 15, fc + 105); t += 15) { const v = rate(t, t + 30); if (v != null) early.push(v); }
+      const post = [];
+      for (let t = fc; t + 30 <= drop - 15; t += 15) { const v = rate(t, t + 30); if (v != null) post.push(v); }
+      const endRor = rate(drop - 45, drop - 5);
+      if (preRor == null || fcRor == null || !post.length) return null;
+      const minRor = Math.min(...post);
+      return {
+        preRor: r(preRor), fcRor: r(fcRor), minRor: r(minRor), endRor: r(endRor),
+        risingIntoFc: fcRor > preRor + 3,
+        crash: early.length > 0 && Math.min(...early) < preRor * 0.4 && preRor - Math.min(...early) >= 10,
+        flick: endRor != null && endRor > minRor + 5 && drop - fc >= 75
+      };
+    }
+
     function coachSuggest(batch, target) {
       const presets = getAllSR900Presets();
       const preset = presets.find(p => p.id === roastPresetKey(batch, presets));
@@ -8406,7 +8438,7 @@
       }
 
       // 2. Where to drop for the target level
-      let dropPlan = null;
+      let dropPlan = null, lateCut = null;
       if (fc && drop && drop > fc) {
         if (fcT && dropT && dropT > fcT) {
           const rate = (dropT - fcT) / (drop - fc);
@@ -8414,7 +8446,8 @@
         } else dropPlan = drop - gap * 20 + (fcPlan - fc);
         const devMin = 0.15 * fcPlan / 0.85;
         if (gap > 0 && dropPlan - fcPlan < devMin) {
-          bump(Math.floor(fcPlan / 60) - 1, grid.heat.length - 1, -1, `It finished ${gap} step${gap === 1 ? '' : 's'} darker than ${target.name}. Heat down 1 from just before first crack slows the climb, so you can stop at ${target.name} with enough development (about 15% DTR) instead of rushing the drop.`);
+          // Ease off once first crack is going, not before it: on a light, low-mass roaster an earlier cut tends to stall the crack
+          lateCut = { at: Math.ceil((fcPlan + 30) / 60), why: `It finished ${gap} step${gap === 1 ? '' : 's'} darker than ${target.name}. Heat down 1 from ${Math.ceil((fcPlan + 30) / 60)}:00, once first crack is under way, slows the climb so you can stop at ${target.name} with enough development (about 15% DTR). Cutting heat before the crack tends to stall it.` };
           dropPlan = fcPlan + devMin;
         } else if (gap > 0) {
           reasons.push(`It finished ${gap} step${gap === 1 ? '' : 's'} darker than ${target.name}: drop earlier.`);
@@ -8434,6 +8467,34 @@
         } else if (heating > grid.heat.length) {
           while (grid.heat.length < heating) { grid.fan.push(grid.fan[grid.fan.length - 1]); grid.heat.push(grid.heat[grid.heat.length - 1]); changed.add(`heat:${grid.heat.length - 1}`); changed.add(`fan:${grid.fan.length - 1}`); }
           reasons.push(`Added heating time up to ${heating}:00 so there's room to reach ${target.name}.`);
+        }
+      }
+
+      // The darker-than-target heat cut, applied once the heating time is settled
+      if (lateCut) {
+        if (lateCut.at >= grid.heat.length) { grid.fan.push(grid.fan[grid.fan.length - 1]); grid.heat.push(grid.heat[grid.heat.length - 1]); lateCut.at = grid.heat.length - 1; }
+        bump(lateCut.at, grid.heat.length - 1, -1, lateCut.why.replace(/from \d+:00/, `from ${lateCut.at}:00`));
+      }
+
+      // 3b. The temperature curve: it should keep slowing through first crack (no stall, no late speed-up)
+      const ror = rorShape(batch);
+      if (ror && fc) {
+        const m0 = Math.floor(fc / 60);
+        if (ror.risingIntoFc) {
+          const from = Math.max(3, m0 - 2), to = Math.max(from, m0 - 1);
+          bump(from, to, -1, `The temperature was climbing faster going into first crack (${ror.preRor}→${ror.fcRor}°F/min) instead of slowing. Heat down 1 at ${from}:00–${to + 1}:00 lets it ease into the crack.`);
+        }
+        if (ror.crash) {
+          const crackMin = Math.min(m0, grid.heat.length - 1);
+          if (crackMin >= 0 && grid.heat[crackMin] < (planned.heat[crackMin] ?? grid.heat[crackMin]) + 1 && !changed.has(`heat:${crackMin}`)) {
+            grid.heat[crackMin] = Math.min(9, grid.heat[crackMin] + 1); changed.add(`heat:${crackMin}`);
+          }
+          reasons.push(`The climb stalled during first crack (${ror.preRor}→${ror.minRor}°F/min)${ror.flick ? ', then sped up again (a "crash and flick")' : ''}. Heat up 1 at ${crackMin}:00 carries it through; if it keeps happening, give the early minutes a little more heat so the beans are drier by the crack.`);
+        }
+        if (ror.flick && !ror.crash) {
+          notes.push(`The climb sped up again near the drop (${ror.minRor}→${ror.endRor}°F/min), a "flick". Easing the heat by 1 for the last minute, or dropping a little sooner, keeps the finish from tasting harsh.`);
+          const last = Math.min(grid.heat.length - 1, Math.floor((drop || 0) / 60));
+          if (last > m0 && !changed.has(`heat:${last}`)) { grid.heat[last] = Math.max(1, grid.heat[last] - 1); changed.add(`heat:${last}`); }
         }
       }
 
@@ -8602,6 +8663,7 @@
         <div class="p-3.5 rounded-xl bg-parchment-50 dark:bg-espresso-850 border border-parchment-200/80 dark:border-espresso-800 text-xs space-y-1.5">
           <p><strong>${escapeHTML(batch.title)}</strong> on ${escapeHTML(r.preset.name)}: ${escapeHTML(facts.join(', ') || 'no times logged')}${r.actual ? ` → <strong>${escapeHTML(r.actual.name)}</strong>` : ''}.</p>
           <p>For <strong>${escapeHTML(target.name)}</strong>: ${plan.join(', ')}.</p>
+          ${(() => { const o = rorShape(batch); if (!o) return ''; const ok = !o.risingIntoFc && !o.crash && !o.flick; return `<p>Temperature climb (°F/min): ${o.preRor} before first crack → ${o.fcRor} at the crack → ${o.minRor} lowest after → ${o.endRor ?? '?'} at the drop. ${ok ? '<span class="text-emerald-700 dark:text-emerald-400 font-semibold">No stall or late speed-up.</span>' : `<span class="text-amber-700 dark:text-amber-400 font-semibold">${o.crash ? (o.flick ? 'Stalled at the crack, then sped up.' : 'Stalled at the crack.') : o.risingIntoFc ? 'Speeding up into the crack.' : 'Sped up near the drop.'}</span>`}</p>`; })()}
           ${missing.length ? `<p class="${sub}">Add the ${missing.join(' and ')} to this batch (edit it in the Journal) for a sharper suggestion.</p>` : ''}
         </div>
         ${any ? `<ul class="list-disc pl-5 space-y-1 text-xs">${r.reasons.map(x => `<li>${escapeHTML(x)}</li>`).join('')}</ul>` : ''}
@@ -8798,8 +8860,17 @@
         const f = stepAt(Math.round(left + t * minPx), isBlue).filter(v => v > 0);
         if (f.length === 1) cs.push(f[0]);
       }
+      // Bean temperature every 5 s up to the drop: the top edge of the red line
+      const curve = [];
+      for (let t = 0; t * minPx / 60 <= dropX - left - 1; t += 5) {
+        const x = Math.round(left + t / 60 * minPx);
+        if (x <= left + 1 || x >= right - 1) continue;
+        let yTop = -1;
+        for (let y = upTop; y < upBot && yTop < 0; y++) if (isRed(at(x, y)) || isRed(at(x + 1, y))) yTop = y;
+        if (yTop >= 0) curve.push([t, Math.round(tempAt(yTop))]);
+      }
       return {
-        finished, fc, dropSec, dropF: Math.round(tempAt(topY)),
+        finished, fc, dropSec, dropF: Math.round(tempAt(topY)), curve,
         dtr: fc && dropSec > fc.sec ? +((dropSec - fc.sec) / dropSec * 100).toFixed(1) : null,
         fan, heat, heating, coolFan: mode(cs) || 9, unsure
       };

@@ -80,6 +80,7 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Roast level:** names the level (City to French) from drop temperature and weight loss.
 - **Profile coach:** pick a logged roast and the level you're aiming for; it suggests a v2 minute by
   minute, with the reasons.
+- **Temperature climb check:** a roast logged from the summary screenshot keeps its bean-temperature curve. The coach shows how fast the temperature was climbing before, at and after first crack and at the drop, and adjusts the next version if the climb sped up into first crack, stalled during it, or sped up again near the drop. When a roast ran too dark, it eases the heat once first crack is under way rather than before it, since an earlier cut tends to stall the crack on a small air roaster.
 - **When a roast hits its target:** the coach checks drop temperature, weight loss and development, then
   hands over to the cup: rest countdown, Brew this batch, and after 2–3 rated cups either "dialed in" or one
   small change. Mark the profile as yours for that green coffee and BrewLab loads it when you pick that
