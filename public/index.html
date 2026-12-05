@@ -1766,6 +1766,11 @@
           </select>
           <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80 mt-1">The brew timer gives each pour enough time at this speed, shows a countdown while you pour and what the scale should read, and pushes later pours back when a pour needs longer.</p>
         </div>
+        <div>
+          <label for="pref-bloom-pour" class="block font-mono uppercase text-[11px] mb-1 text-espresso-700/80 dark:text-parchment-300/80">Bloom pour time (seconds)</label>
+          <input id="pref-bloom-pour" type="number" inputmode="numeric" min="0" max="60" step="1" placeholder="Auto, from pour speed" onchange="setPreference('bloomPour', this.value)" class="w-full px-3 py-2 rounded-xl text-sm font-mono bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500" />
+          <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80 mt-1">How long your bloom pour takes, if it's slower than your pour speed. The bloom countdown starts when the pour ends, so an 11 s pour with a 40 s bloom means the next pour starts at 0:51.</p>
+        </div>
       </section>
 
       <!-- Feedback: bug reports and ideas go to GitHub (forks: change FEEDBACK_REPO) -->
@@ -2333,6 +2338,7 @@
       currency: loadPref('brewlab-currency', 'USD'),
       // Kettle pour speed in grams per second (0 = don't pace pours)
       pourRate: Number(loadPref('brewlab-pour-rate', '7')) || 0,
+      bloomPour: Number(loadPref('brewlab-bloom-pour', '0')) || 0,
       // Iced / flash brew: part of the water goes into the server as ice
       iced: loadPref('brewlab-iced', 'off'),
       refractometer: loadPref('brewlab-refractometer', 'off'),
@@ -2431,9 +2437,10 @@
     }
 
     function setPreference(name, value) {
-      const keys = { grinder: 'brewlab-grinder', tempUnit: 'brewlab-temp-unit', weightUnit: 'brewlab-weight-unit', flashAlerts: 'brewlab-flash-alerts', pourRate: 'brewlab-pour-rate', speakPrompts: 'brewlab-speak', currency: 'brewlab-currency', refractometer: 'brewlab-refractometer' };
+      const keys = { grinder: 'brewlab-grinder', tempUnit: 'brewlab-temp-unit', weightUnit: 'brewlab-weight-unit', flashAlerts: 'brewlab-flash-alerts', pourRate: 'brewlab-pour-rate', bloomPour: 'brewlab-bloom-pour', speakPrompts: 'brewlab-speak', currency: 'brewlab-currency', refractometer: 'brewlab-refractometer' };
       if (!(name in keys)) return;
       if (name === 'pourRate') value = Number(value) || 0;
+      if (name === 'bloomPour') value = Math.max(0, Math.min(60, Math.round(Number(value) || 0)));
       if (name === 'tempUnit' && value !== prefs.tempUnit) {
         // Keep typed roast temperatures meaning the same thing in the new unit
         ['fc-temp-input', 'drop-temp-input'].forEach(id => {
@@ -2599,9 +2606,12 @@
       computedSteps.forEach((step, index) => {
         step.timeSec += shift;
         step.pourSeconds = prefs.pourRate > 0 && step.pourWeight > 0 ? Math.ceil(step.pourWeight / prefs.pourRate) : 0;
+        if (index === 0 && prefs.bloomPour > 0 && step.pourWeight > 0) step.pourSeconds = prefs.bloomPour;
         const nextBase = index + 1 < profile.steps.length ? profile.steps[index + 1].timeSec : profile.totalSeconds;
         const room = nextBase + shift - step.timeSec;
-        const needed = step.pourSeconds ? step.pourSeconds + SETTLE_SEC : 0;
+        // The bloom wait starts once the bloom water is in, so the bloom pour's time is added on top of it
+        if (index === 0) step.bloomWait = profile.bloomSeconds || room;
+        const needed = index === 0 && step.pourSeconds ? step.pourSeconds + step.bloomWait : step.pourSeconds ? step.pourSeconds + SETTLE_SEC : 0;
         if (needed > room) shift += needed - room;
       });
       const totalSeconds = profile.totalSeconds + shift;
@@ -3095,7 +3105,10 @@
         document.getElementById('timer-stage-label').textContent = 'PREPARE SCALE & KETTLE';
         document.getElementById('timer-next-weight').textContent = fmtWeight(bloomWater);
         document.getElementById('timer-instruction-title').textContent = 'Press Start as water hits coffee bed';
-        document.getElementById('timer-instruction-detail').textContent = `Bloom with ${fmtWeight(bloomWater)} water for ${profile.bloomSeconds}s (${profile.bloomCue}).`;
+        const b0 = steps[0];
+        document.getElementById('timer-instruction-detail').textContent = b0.pourSeconds
+          ? `Pour ${fmtWeight(bloomWater)} over about ${b0.pourSeconds}s, then let it bloom ${b0.bloomWait}s (${profile.bloomCue}). Next pour at ${formatMMSS(steps[1] ? steps[1].timeSec : b0.pourSeconds + b0.bloomWait)}.`
+          : `Bloom with ${fmtWeight(bloomWater)} water for ${profile.bloomSeconds}s (${profile.bloomCue}).`;
       } else if (state.elapsedSeconds >= totalSeconds) {
         document.getElementById('timer-stage-label').textContent = 'BREW COMPLETE';
         document.getElementById('timer-next-weight').textContent = fmtWeight(currentStep.cumulativeWeight);
@@ -3108,8 +3121,13 @@
         if (pouring) {
           // Where the scale should be right now at the chosen pour speed
           const startWeight = currentStep.cumulativeWeight - currentStep.pourWeight;
-          const expected = Math.min(currentStep.cumulativeWeight, Math.round(startWeight + prefs.pourRate * (state.elapsedSeconds - currentStep.timeSec)));
-          document.getElementById('timer-instruction-detail').textContent = `Scale now ≈ ${fmtWeight(expected)} · pour at ${prefs.pourRate} g/s, done by ${formatMMSS(pourEnd)}. ${currentStep.action}`;
+          const rate = currentStep.pourWeight / currentStep.pourSeconds;
+          const expected = Math.min(currentStep.cumulativeWeight, Math.round(startWeight + rate * (state.elapsedSeconds - currentStep.timeSec)));
+          const bloomNote = currentStageIdx === 0 && currentStep.bloomWait ? `, then bloom ${currentStep.bloomWait}s` : '';
+          document.getElementById('timer-instruction-detail').textContent = `Scale now ≈ ${fmtWeight(expected)} · pour at ${+rate.toFixed(1)} g/s, done by ${formatMMSS(pourEnd)}${bloomNote}. ${currentStep.action}`;
+        } else if (currentStageIdx === 0 && currentStep.bloomWait && started) {
+          const left = Math.max(0, nextStep.timeSec - state.elapsedSeconds);
+          document.getElementById('timer-instruction-detail').textContent = `Let it bloom: ${left}s left (next pour at ${formatMMSS(nextStep.timeSec)}). ${profile.bloomCue}.`;
         } else {
           document.getElementById('timer-instruction-detail').textContent = currentStep.action;
         }
@@ -8918,6 +8936,7 @@
       document.getElementById('pref-weight').value = prefs.weightUnit;
       document.getElementById('pref-flash').checked = prefs.flashAlerts !== 'off';
       document.getElementById('pref-pour-rate').value = String(prefs.pourRate);
+      document.getElementById('pref-bloom-pour').value = prefs.bloomPour ? String(prefs.bloomPour) : '';
       document.getElementById('pref-speak').checked = prefs.speakPrompts === 'on';
       document.getElementById('pref-simple').checked = prefs.simpleMode === 'on';
       document.getElementById('pref-tds').checked = prefs.refractometer === 'on';

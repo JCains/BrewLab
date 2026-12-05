@@ -36,7 +36,8 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Live brew timer:** chimes, vibration and full-screen alerts at each pour. Every pour is paced at your pour speed
   (7 g/s by default, changeable in **Settings → Preferences → Pour speed**). While you pour it counts down and
   shows what the scale should read, and buzzes when the pour's time is up. If a pour needs more time than the
-  recipe allows, the later pours move back.
+  recipe allows, the later pours move back. The bloom countdown starts once the bloom pour is done, so an 11 s
+  pour with a 40 s bloom puts the next pour at 0:51 (set a slower bloom pour in **Settings → Bloom pour time**).
 - **Complete button:** tap it when the water has drained. BrewLab records the total time and the drawdown, and
   compares them with the recipe's target.
 - **Hands-free view:** a big, high-contrast timer. Turn your phone sideways while brewing to open it, and switch
