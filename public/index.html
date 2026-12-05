@@ -1266,6 +1266,14 @@
         <input id="rl-file" type="file" accept=".csv,text/csv,text/plain" class="sr-only" onchange="pickRoastLogFile(this)" />
         <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">With it, BrewLab shows where you changed fan or heat by hand, and keeps the batch linked to that profile.</p>
       </div>
+      <div id="rl-preset-wrap" class="space-y-2">
+        <label class="block text-xs font-semibold">Or the BrewLab profile you roasted with
+          <select id="rl-preset" onchange="renderRoastLogPreset()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
+        </label>
+        <label id="rl-newname-wrap" class="hidden block text-xs font-semibold">Name for the new profile
+          <input id="rl-newname" type="text" maxlength="74" placeholder="e.g. Guji Tuku City Plus" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700" />
+        </label>
+      </div>
       <p id="rl-status" role="status" class="hidden text-xs font-mono text-crema-700 dark:text-crema-400"></p>
       <p id="rl-error" role="alert" class="hidden text-xs text-red-600 dark:text-red-400 font-semibold"></p>
       <div id="rl-details" class="hidden space-y-3">
@@ -6610,6 +6618,7 @@
 
     // "Name" -> "Name v2", "Name v2" -> "Name v3" (skipping names in use)
     function bumpVersionName(name) {
+      name = String(name).replace(/\s*\(as roasted[^)]*\)/i, '').replace(/^Roast\s+[A-Z][a-z]{2}\s+\d{1,2}\b\s*/, '').trim() || 'My roast profile';
       const m = String(name).match(/^(.*?)\s+v(\d+)$/i);
       const base = (m ? m[1] : String(name)).slice(0, 74);
       let n = m ? Number(m[2]) + 1 : 2;
@@ -7088,9 +7097,20 @@
       document.getElementById('rl-apply').disabled = true;
       document.getElementById('rl-apply').textContent = 'Fill in batch';
       document.getElementById('rl-green').value = document.getElementById('green-weight-input').value || '';
+      const presetSel = document.getElementById('rl-preset');
+      const all = getAllSR900Presets();
+      presetSel.innerHTML = all.map(p => `<option value="${escapeHTML(p.id)}">${escapeHTML(p.name)}</option>`).join('') + '<option value="__new">Not in BrewLab: save what I ran as a new profile</option>';
+      presetSel.value = getActivePreset().id;
+      const green = state.savedGreens.find(g => g.id === document.getElementById('roast-green-select').value);
+      document.getElementById('rl-newname').value = green ? green.name.slice(0, 74) : '';
+      document.getElementById('rl-preset-wrap').classList.remove('hidden');
+      renderRoastLogPreset();
       document.getElementById('rl-roasted').value = '';
       document.getElementById('roast-log-modal').classList.remove('hidden');
       refreshIcons(document.getElementById('roast-log-modal'));
+    }
+    function renderRoastLogPreset() {
+      document.getElementById('rl-newname-wrap').classList.toggle('hidden', document.getElementById('rl-preset').value !== '__new');
     }
     function closeRoastLog() { document.getElementById('roast-log-modal').classList.add('hidden'); }
     async function pickRoastLogImage(input) {
@@ -7131,6 +7151,7 @@
         roastLog.csv = parseRoasterAppProfile(await file.text());
         roastLog.csvName = (file.name || 'Roaster app profile').replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
         document.getElementById('rl-file-label').textContent = file.name || 'Profile file';
+        document.getElementById('rl-preset-wrap').classList.add('hidden');
         if (roastLog.graph) err.classList.add('hidden');
         renderRoastLog();
       } catch (e) {
@@ -7223,9 +7244,14 @@
           state.customPresets.push(preset);
         }
       } else {
-        preset = presets.find(x => sameLevels(asRoasted, presetMinutes(x)));
+        const chosen = document.getElementById('rl-preset').value;
+        preset = chosen !== '__new' && presets.find(x => x.id === chosen);
         if (!preset) {
-          preset = presetFromLevels(`Roast ${when} (as roasted)`, asRoasted, { techNotes: `Read from the roast summary graph of a roast on ${when}: the fan and heat you actually ran.` });
+          const typed = document.getElementById('rl-newname').value.trim();
+          const names = new Set(presets.map(x => x.name));
+          let name = typed || 'My roast profile', n = 2;
+          while (names.has(name)) name = `${typed || 'My roast profile'} (${n++})`;
+          preset = presetFromLevels(name, asRoasted, { techNotes: `Read from the roast summary graph of a roast on ${when}: the fan and heat you actually ran.` });
           touchItem('preset', preset);
           state.customPresets.push(preset);
         }
@@ -7863,7 +7889,8 @@
         document.getElementById('pi-image-label').textContent = file.name || 'Screenshot read';
         document.getElementById('pi-step').value = '60';
         const when = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-        document.getElementById('pi-name').value = (res.extras.name || (res.extras.kind === 'summary' ? `Roast ${when} (as roasted)` : 'Imported profile')).slice(0, 80);
+        const greenSel = state.savedGreens.find(g => g.id === document.getElementById('roast-green-select').value);
+        document.getElementById('pi-name').value = (res.extras.name || (greenSel ? greenSel.name : '') || 'Imported profile').slice(0, 80);
         document.getElementById('pi-fc').value = '';
         document.getElementById('pi-drop').value = '';
         document.getElementById('pi-details').classList.remove('hidden');
@@ -7889,7 +7916,8 @@
       document.getElementById('pi-image-label').textContent = (file && file.name) || 'Screenshot';
       document.getElementById('pi-step').value = '60';
       const when = new Date().toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-      document.getElementById('pi-name').value = `Roast ${when} (as roasted)`;
+      const greenSel = state.savedGreens.find(g => g.id === document.getElementById('roast-green-select').value);
+      document.getElementById('pi-name').value = greenSel ? greenSel.name.slice(0, 80) : '';
       document.getElementById('pi-fc').value = '';
       document.getElementById('pi-drop').value = '';
       document.getElementById('pi-details').classList.remove('hidden');
@@ -7988,7 +8016,7 @@
     function downloadRoasterAppProfile() {
       const preset = getActivePreset();
       const { text } = buildRoasterAppProfile(preset);
-      const slug = preset.name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'profile';
+      const slug = preset.name.replace(/[^A-Za-z0-9+]+/g, '_').replace(/\+/g, '_Plus').replace(/_+/g, '_').replace(/^_|_$/g, '') || 'profile';
       const blob = new Blob([text], { type: 'text/csv;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
