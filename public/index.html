@@ -2701,7 +2701,10 @@
         return;
       }
 
-      container.innerHTML = matching.map(p => {
+      // Your own recipes first, newest on the left, then the built-in ones
+      const order = new Map(state.customRecipes.map((r, i) => [r.id, i]));
+      const shown = [...matching.filter(p => order.has(p.id)).sort((x, y) => order.get(y.id) - order.get(x.id)), ...matching.filter(p => !order.has(p.id))];
+      container.innerHTML = shown.map(p => {
         const isSelected = p.id === state.selectedProfileId;
         const id = escapeHTML(p.id);
         const roastBadges = p.roasts.map(rId => {
