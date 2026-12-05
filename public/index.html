@@ -3621,6 +3621,7 @@
       const kind = green ? processKind(green.process) : '';
       const notes = [];
       if (['natural', 'anaerobic', 'honey'].includes(kind)) { dtr -= 1; notes.push(`${kind === 'honey' ? 'Honey' : kind === 'natural' ? 'Natural' : 'Anaerobic'}: about 1% less development, since these tend to reach first crack later and taste heavy when pushed.`); }
+      if (green && green.blend) { dtr += 1; notes.push('Blend: about 1% more development so the denser beans in the mix catch up. Wait for the crack to get going properly before counting from it.'); }
       const fc = Number(preset.fcSec) || null;
       const dropAt = fc ? Math.round(fc / (1 - dtr / 100) / 5) * 5 : null;
       // Auto Stop: the setting nearest the target, and the next one above as a safety net
@@ -6318,6 +6319,7 @@
           field('ee-n-process', 'Process', `<select id="ee-n-process" class="INP"><option value="">Not sure</option>${GREEN_PROCESSES.map(([k, label]) => `<option value="${label}" ${processKind(item.process) === k ? 'selected' : ''}>${label}</option>`).join('')}</select>`),
           field('ee-n-alt', 'Altitude (m)', text('ee-n-alt', item.altMin ? (item.altMax && item.altMax !== item.altMin ? `${item.altMin}–${item.altMax}` : item.altMin) : '', 'inputmode="numeric" placeholder="e.g. 1900–2100"')),
           field('ee-n-variety', 'Variety', text('ee-n-variety', item.variety, 'maxlength="60" placeholder="e.g. Heirloom, Bourbon"')),
+          field('ee-n-blend', 'Blend', `<label class="flex items-center gap-2 text-sm py-2"><input id="ee-n-blend" type="checkbox" ${item.blend ? 'checked' : ''} class="w-4 h-4 accent-crema-500" /> More than one origin</label>`),
           field('ee-n-rmin', "Seller's range: from", `<select id="ee-n-rmin" class="INP"><option value="">—</option>${ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}" ${item.roastMin === x.id ? 'selected' : ''}>${escapeHTML(x.name)}</option>`).join('')}</select>`),
           field('ee-n-rmax', 'to', `<select id="ee-n-rmax" class="INP"><option value="">—</option>${ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}" ${item.roastMax === x.id ? 'selected' : ''}>${escapeHTML(x.name)}</option>`).join('')}</select>`),
           field('ee-n-weight', 'Amount bought (g)', `<input id="ee-n-weight" type="number" min="1" max="100000" step="1" value="${escapeHTML(item.weightG)}" class="INP font-mono" />`),
@@ -6346,6 +6348,7 @@
           field('ee-g-origin', 'Origin', `<select id="ee-g-origin" class="INP">${options(ORIGIN_REGIONS.filter(r => r.id !== 'all'), item.origin)}</select>`),
           field('ee-g-level', 'Roast level', `<select id="ee-g-level" class="INP">${options(ROAST_LEVELS.filter(r => r.id !== 'all'), item.roastLevel)}</select>`),
           field('ee-g-process', 'Process', `<select id="ee-g-process" class="INP"><option value="">Not sure</option>${GREEN_PROCESSES.map(([k, label]) => `<option value="${label}" ${processKind(item.process) === k ? 'selected' : ''}>${label}</option>`).join('')}</select>`),
+          field('ee-g-blend', 'Blend', `<label class="flex items-center gap-2 text-sm py-2"><input id="ee-g-blend" type="checkbox" ${item.blend ? 'checked' : ''} class="w-4 h-4 accent-crema-500" /> More than one origin</label>`),
           field('ee-g-alt', 'Altitude (m)', text('ee-g-alt', item.altMin ? (item.altMax && item.altMax !== item.altMin ? `${item.altMin}–${item.altMax}` : item.altMin) : '', 'inputmode="numeric" placeholder="optional"')),
           field('ee-g-date', 'Roast date (on the bag)', `<input id="ee-g-date" type="date" value="${dateInputValue(item.roastedAt)}" class="INP" />`),
           field('ee-g-weight', 'Bag weight (g)', `<input id="ee-g-weight" type="number" min="1" max="5000" step="1" value="${escapeHTML(item.weightG)}" class="INP font-mono" />`),
@@ -6435,6 +6438,7 @@
           process: val('ee-n-process').trim().slice(0, 40),
           ...parseAltitudeInput(val('ee-n-alt')),
           variety: val('ee-n-variety').trim().slice(0, 60),
+          blend: !!document.getElementById('ee-n-blend')?.checked,
           roastMin: val('ee-n-rmin'),
           roastMax: val('ee-n-rmax'),
           weightG: Math.round(weight),
@@ -6471,6 +6475,7 @@
           price: priceOf('ee-g-price'),
           notes: val('ee-g-notes').trim().slice(0, 500),
           process: val('ee-g-process').trim().slice(0, 40),
+          blend: !!document.getElementById('ee-g-blend')?.checked,
           ...(() => { const a = parseAltitudeInput(val('ee-g-alt')); return a.altMin && a.altMin >= 300 && a.altMax <= 3000 ? a : { altMin: null, altMax: null }; })()
         });
         // A finer roast level read from the bag, kept while it agrees with the level picked
@@ -6785,7 +6790,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-semibold text-sm break-words">${escapeHTML(g.name)}</div>
-                <div class="${sub}">${escapeHTML([region, g.process, g.altMin ? `${g.altMin}${g.altMax && g.altMax !== g.altMin ? '–' + g.altMax : ''} m` : '', g.variety, perKg].filter(Boolean).join(' · '))}</div>
+                <div class="${sub}">${escapeHTML([region, g.blend && 'Blend', g.process, g.altMin ? `${g.altMin}${g.altMax && g.altMax !== g.altMin ? '–' + g.altMax : ''} m` : '', g.variety, perKg].filter(Boolean).join(' · '))}</div>
               </div>
               <div class="flex gap-1 shrink-0">
                 <button onclick="openEditEntryModal('green', '${id}')" aria-label="Edit ${escapeHTML(g.name)}" class="p-2 rounded-lg hover:bg-parchment-100 dark:hover:bg-espresso-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
@@ -7820,7 +7825,10 @@
       if (/decaf/i.test(t)) out.origin = 'decaf';
       else for (const [re, id] of COUNTRY_REGIONS) if (re.test(t)) { out.origin = id; break; }
       const procLine = label(/process(?:ing)?(?:\s*method)?\s*[:\-–]\s*([^\n]+)/i);
-      const kind = processKind(procLine) || processKind(t.match(/[^.\n]*(?:process|processed|natural|washed|honey|anaerobic|wet[- ]hulled)[^.\n]*/i)?.[0]);
+      if (/\bblend\b|multi[- ]?origin|\bcomponents?\s*[:\-–]/i.test(t)) out.blend = true;
+      // A blend that names more than one process is mixed: leave the process for you to pick
+      const procKinds = new Set((t.match(/\b(?:natural|washed|honey|anaerobic|wet[- ]hulled)\b/gi) || []).map(w => processKind(w)));
+      const kind = out.blend && procKinds.size > 1 && !(procLine && procKinds.size <= 1) ? '' : processKind(procLine) || processKind(t.match(/[^.\n]*(?:process|processed|natural|washed|honey|anaerobic|wet[- ]hulled)[^.\n]*/i)?.[0]);
       if (kind) out.process = (GREEN_PROCESSES.find(([k]) => k === kind) || [])[1];
       const altLine = label(/(?:altitude|elevation|grown at|growing altitude)\s*[:\-–]?\s*([^\n]+)/i);
       const altSrc = altLine || (t.match(/\d[\d,]{2,5}\s*(?:-|–|to)?\s*(?:\d[\d,]{2,5})?\s*(?:m\b|masl|meters|metres|m\.a\.s\.l|ft|feet)/i) || [''])[0];
@@ -7843,7 +7851,8 @@
       set('ee-n-origin', d.origin); set('ee-n-process', d.process); set('ee-n-variety', d.variety);
       if (d.altMin) set('ee-n-alt', d.altMax && d.altMax !== d.altMin ? `${d.altMin}–${d.altMax}` : String(d.altMin));
       set('ee-n-rmin', d.roastMin); set('ee-n-rmax', d.roastMax);
-      const found = [d.origin && 'origin', d.process && 'process', d.altMin && 'altitude', d.variety && 'variety', d.roastMin && 'roast range'].filter(Boolean);
+      if (d.blend) { const b = document.getElementById('ee-n-blend'); if (b) b.checked = true; }
+      const found = [d.blend && 'blend', d.origin && 'origin', d.process && 'process', d.altMin && 'altitude', d.variety && 'variety', d.roastMin && 'roast range'].filter(Boolean);
       const st = document.getElementById('ee-n-import-status');
       st.textContent = found.length ? `Filled in ${found.join(', ')}. Check them below.` : "Couldn't find origin, process, altitude or roast range in that text. Fill them in below.";
       st.classList.remove('hidden');
@@ -7898,7 +7907,8 @@
       if (alt && alt >= 1800) { bump(2, 5, 1); reasons.push(`Grown high (about ${Math.round(alt)} m), so the beans are dense: heat up 1 in minutes 2–5 to get through drying and browning.`); }
       else if (alt && alt < 1200) { bump(3, 6, -1); reasons.push(`Grown low (about ${Math.round(alt)} m), so the beans are softer and take heat fast: heat down 1 in minutes 3–6.`); }
       if (kind === 'washed') { bump(6, 7, 1); reasons.push('Washed coffees are dense and clean, with less fruit sugar on the bean: they take heat well, so heat up 1 in minutes 6–7 to carry momentum into first crack and bring out sweetness and clarity.'); }
-      if (!kind) reasons.push("Process unknown, so this is a middle-of-the-road ramp. Add the process (washed or natural makes the biggest difference) for a better fit.");
+      if (g.blend) reasons.push(`Blend: beans from different farms differ in size and density, so the heat climbs steadily and holds rather than pushing late${kind ? '' : ', and with a mixed or unknown process there are no process tweaks'}. Smaller beans in the mix crack first; keep going until the crack is rolling.`);
+      else if (!kind) reasons.push("Process unknown, so this is a middle-of-the-road ramp. Add the process (washed or natural makes the biggest difference) for a better fit.");
       if (kind === 'natural' || kind === 'honey' || kind === 'anaerobic') { bump(10, 11, -1); reasons.push(`${kind === 'natural' ? 'Naturals' : kind === 'honey' ? 'Honeys' : 'Anaerobic and experimental coffees'} carry more sugar and run hot once they crack: heat down 1 from minute 10, after first crack, for a gentler finish without stalling the crack.`); }
       if (kind === 'wet-hulled') { bump(2, 4, -1); reasons.push('Wet-hulled beans are lower in density and moister: gentler heat in minutes 2–4 so the outside does not race ahead.'); }
       if (kind === 'decaf') { bump(5, 7, -1); reasons.push('Decaf browns faster and looks darker than it is: heat down 1 in minutes 5–7, and go by temperature more than colour.'); }
@@ -7907,6 +7917,7 @@
       const fcSec = 480;
       let dtr = START_DTR[target.id] || 16;
       if (kind === 'natural' || kind === 'anaerobic') { dtr -= 1; reasons.push(`${kind === 'natural' ? 'Naturals' : 'Anaerobic coffees'} develop flavour quickly and can taste baked or boozy if stretched: about 1% less development than a washed coffee at the same level.`); }
+      if (g.blend) { dtr += 1; reasons.push('Blend: about 1% more development than a single origin, so the denser beans in the mix catch up and the cup tastes even.'); }
       const dropSec = Math.round(fcSec / (1 - dtr / 100) / 5) * 5;
       // The program runs well past the planned drop: Auto Stop or your cool button ends the roast, not the program
       const heating = Math.min(RA_SLOTS - 3, Math.max(12, Math.ceil((dropSec + 150) / 60)));
@@ -8142,8 +8153,9 @@
       const dark = ['full-city-plus', 'french', 'darker'].includes(scale.id);
       let style = light ? 'bright' : dark ? 'low' : 'gentle';
       const why = [`${scale.name}: about ${base.c[0]}–${base.c[1]}°C at 1:${base.ratio} (${base.grindWhy}).`];
+      if (g.blend) why.push('Blend: aiming for an even, middle-of-the-road extraction so no one bean in the mix takes over, with even, unhurried pours.');
       if (kind === 'washed') {
-        if (light) { temp += 1; why.push('Washed: clean and dense, so the hotter end and steady agitation bring out sweetness and acidity.'); }
+        if (light && !g.blend) { temp += 1; why.push('Washed: clean and dense, so the hotter end and steady agitation bring out sweetness and acidity.'); }
         else why.push('Washed: clean cup, so the standard approach for this roast level.');
       } else if (kind === 'natural') {
         temp -= 2; grind += 2; if (style === 'bright') style = 'gentle';
@@ -8160,7 +8172,8 @@
       } else if (kind === 'decaf') {
         temp -= 4; grind += 4; ratio = Math.min(ratio, 15.5); style = 'low';
         why.push('Decaf: the beans are more porous and extract fast, so cooler water, coarser and low agitation.');
-      } else why.push('Process unknown, so the standard approach for this roast level. Add the process to the green coffee for a better match.');
+      } else if (!g.blend) why.push('Process unknown, so the standard approach for this roast level. Add the process to the green coffee for a better match.');
+      if (g.blend && style === 'bright') style = 'gentle';
       if (alt && alt >= 1800 && !['decaf', 'wet-hulled'].includes(kind)) { temp += 1; grind -= 2; why.push(`Grown high (about ${Math.round(alt)} m): dense beans, so 1°C hotter and 2 clicks finer.`); }
       else if (alt && alt < 1200) { temp -= 1; grind += 2; why.push(`Grown lower (about ${Math.round(alt)} m): softer beans, so 1°C cooler and 2 clicks coarser.`); }
       temp = Math.max(84, Math.min(98, temp));
@@ -8207,7 +8220,7 @@
     // A bag of roasted beans you bought, read like a green coffee's details
     const BAG_LEVEL_SCALE = { nordic: 'city-minus', light: 'city', medium: 'full-city', dark: 'french' };
     function bagAsGreen(bag) {
-      return { id: bag.id, name: bag.title, process: bag.process, altMin: bag.altMin, altMax: bag.altMax };
+      return { id: bag.id, name: bag.title, process: bag.process, altMin: bag.altMin, altMax: bag.altMax, blend: !!bag.blend };
     }
     function bagScale(bag) {
       return ROAST_SCALE.find(x => x.id === bag.roastScale) || ROAST_SCALE.find(x => x.id === BAG_LEVEL_SCALE[bag.roastLevel]) || ROAST_SCALE.find(x => x.id === 'city-plus');
@@ -8281,7 +8294,7 @@
     function parseBagDescription(text) {
       const t = String(text || '').replace(/\r/g, '');
       const g = parseGreenDescription(t);
-      const out = { name: g.name && g.name.split(/\s+[—–|]\s+|\s+-\s+/)[0].trim(), origin: g.origin, process: g.process, altMin: g.altMin, altMax: g.altMax };
+      const out = { name: g.name && g.name.split(/\s+[—–|]\s+|\s+-\s+/)[0].trim(), origin: g.origin, process: g.process, altMin: g.altMin, altMax: g.altMax, blend: g.blend };
       if (!out.process && g.origin === 'decaf') out.process = 'Decaf';
       const label = re => { const m = t.match(re); return m ? m[1].trim() : ''; };
       // Roast level: a labelled line first, else any line that talks about the roast
@@ -8311,13 +8324,14 @@
       set('ee-g-origin', d.origin); set('ee-g-process', d.process); set('ee-g-level', d.roastLevel); set('ee-g-date', d.date);
       if (d.altMin) set('ee-g-alt', d.altMax && d.altMax !== d.altMin ? `${d.altMin}–${d.altMax}` : String(d.altMin));
       if (d.weightG) set('ee-g-weight', d.weightG);
+      if (d.blend) { const b = document.getElementById('ee-g-blend'); if (b) b.checked = true; }
       const roasterEl = document.getElementById('ee-g-roaster');
       if (d.roaster && roasterEl && !roasterEl.value.trim()) roasterEl.value = d.roaster;
       const notesEl = document.getElementById('ee-g-notes');
       if (d.notes && notesEl && !notesEl.value.includes(d.notes)) notesEl.value = [notesEl.value.trim(), d.notes].filter(Boolean).join(' ').slice(0, 500);
       bagImportScale = d.roastScale || '';
       const sc = d.roastScale && ROAST_SCALE.find(x => x.id === d.roastScale);
-      const found = [d.origin && 'origin', d.process && 'process', d.altMin && 'altitude', sc && `roast level (${sc.name})`, d.date && 'roast date', d.weightG && 'weight', d.notes && 'tasting notes'].filter(Boolean);
+      const found = [d.blend && 'blend', d.origin && 'origin', d.process && 'process', d.altMin && 'altitude', sc && `roast level (${sc.name})`, d.date && 'roast date', d.weightG && 'weight', d.notes && 'tasting notes'].filter(Boolean);
       const st = document.getElementById('ee-g-import-status');
       st.textContent = found.length ? `Filled in ${found.join(', ')}. Check them below, then save for a starting brew recipe.` : "Couldn't find the origin, process or roast level in that. Fill them in below.";
       st.classList.remove('hidden');
