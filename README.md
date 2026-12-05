@@ -82,6 +82,9 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Brew this batch:** suggests water temperature, ratio, grind and agitation for the batch's roast level.
 - **Profile versions:** copy any profile as "v2", change one thing, and compare.
 - **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
+- **Profile versions:** your own profiles come first, newest on the left. When a newer version's roast lands
+  closer to its target than the older version's did, the older versions are archived (Undo, or Restore from
+  "Show archived" at the end of the row). Profiles marked as yours for a coffee are never archived.
 - **Green coffee stock:** each roast takes its charge out of the green coffee it used; with a price, BrewLab
   works out the cost per cup. Paste the seller's description (or pick a screenshot of it) and BrewLab fills in
   origin, process, altitude, variety and the recommended roast range.
