@@ -32,6 +32,9 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Pour-over calculator:** pick your bean's origin and roast level to get matching community recipes, then set
   your dose and ratio to get exact bloom and pour targets. You can also add your own recipes, or turn a
   brew you liked into a recipe card (**Save as recipe** after saving it, or on the brew in the Journal).
+  Your recipes come first, newest on the left. When a newer version of a recipe (same name, or saved from the
+  same bean and recipe) rates as well or better, the older one is archived; archive any card yourself, and
+  restore from "Show archived" at the end of the row.
 - **Iced coffee mode:** flash-brew any recipe. BrewLab puts 30–50% of the water in the server as ice, shrinks the
   pours to match and tells you how much finer to grind.
 - **Live brew timer:** chimes, vibration and full-screen alerts at each pour. Every pour is paced at your pour speed
