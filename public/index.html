@@ -832,7 +832,7 @@
               <i data-lucide="sparkles" class="w-5 h-5 text-crema-500"></i>
               <span>Profile Coach</span>
             </h3>
-            <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80">Pick a roast you've logged (import its summary screenshot first, so its profile shows what you actually did) and the level you're aiming for. The coach suggests a v2, minute by minute, that you can send to your roaster's app.</p>
+            <p class="text-xs text-espresso-700/80 dark:text-parchment-300/80">Log a roast from the roaster app, pick the level you're aiming for, and the coach suggests the next version, minute by minute, to send to your roaster's app. Roast it, log it, and repeat.</p>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <label class="block text-xs font-semibold">Roast to learn from
                 <select id="coach-batch" onchange="renderCoach()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
@@ -7304,6 +7304,9 @@
     const LEVEL_TO_SCALE = { nordic: 'city', light: 'city-plus', medium: 'full-city', dark: 'full-city-plus' };
     let coachTargetPicked = false;
     let coachSelectId = '';
+    const coachShowAgain = {};
+    function coachAgain(id) { coachShowAgain[id] = true; renderCoach(); }
+    function coachDownload(presetId) { selectSR900Preset(presetId); downloadRoasterAppProfile(); }
     let coachLast = null;
 
     function coachSuggest(batch, target) {
@@ -7426,6 +7429,22 @@
       targetSel.innerHTML = ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}">${escapeHTML(x.name)} (about ${escapeHTML(fmtRoastTemp(x.f))}, ${x.loss}% loss)</option>`).join('');
       targetSel.value = coachTargetPicked && keepT ? keepT : (preset?.coachTarget || LEVEL_TO_SCALE[preset?.roastLevel] || LEVEL_TO_SCALE[batch.roastLevel] || 'city-plus');
       const target = ROAST_SCALE.find(x => x.id === targetSel.value) || ROAST_SCALE[3];
+      const done = batch.coachedPresetId && !coachShowAgain[batch.id] && presets.find(p => p.id === batch.coachedPresetId);
+      if (done) {
+        coachLast = null;
+        out.innerHTML = `
+          <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs space-y-1.5">
+            <p class="font-semibold flex items-center gap-1.5"><i data-lucide="circle-check" class="w-4 h-4 text-emerald-600 dark:text-emerald-400"></i><span><strong>${escapeHTML(done.name)}</strong> is saved from this roast.</span></p>
+            <p><strong>Next:</strong> load it in the roaster app, roast with it, then log that roast here. The coach then compares it and suggests the next version.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="openRoastLog()" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-crema-500 hover:bg-crema-600 text-white text-xs sm:text-sm font-semibold"><i data-lucide="image" class="w-4 h-4"></i>Log the next roast</button>
+            <button onclick="coachDownload('${escapeHTML(done.id)}')" class="inline-flex items-center gap-1.5 min-h-[44px] px-4 rounded-xl bg-parchment-100 dark:bg-espresso-800 hover:bg-parchment-200 dark:hover:bg-espresso-700 text-xs sm:text-sm font-semibold"><i data-lucide="download" class="w-4 h-4"></i>Download ${escapeHTML(done.name)}</button>
+          </div>
+          <button onclick="coachAgain('${escapeHTML(batch.id)}')" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Show this roast's suggestion again</button>`;
+        refreshIcons(out);
+        return;
+      }
       const r = coachSuggest(batch, target);
       coachLast = r.error ? null : { ...r, batch };
       if (r.error) { out.innerHTML = `<p class="${sub}">${escapeHTML(r.error)}</p>`; return; }
@@ -7501,11 +7520,14 @@
       };
       touchItem('preset', preset);
       state.customPresets.push(preset);
+      const coached = state.savedRoasts.find(x => x.id === r.batch.id);
+      if (coached) { coached.coachedPresetId = preset.id; touchItem('roast', coached); }
+      delete coachShowAgain[r.batch.id];
       persistData();
       selectSR900Preset(preset.id);
       renderRoasterData();
       if (download) downloadRoasterAppProfile();
-      showToast(`Saved <strong>${escapeHTML(preset.name)}</strong>${download ? ' and downloaded it for your roaster app' : ''}. Roast it, log the batch, and rate the cups: Roast-to-Cup compares it with ${escapeHTML(r.preset.name)}.`);
+      showToast(`Saved <strong>${escapeHTML(preset.name)}</strong>${download ? ' and downloaded it for your roaster app' : ''}. Roast it, then log that roast here for the next suggestion.`);
     }
 
     // ---- Roast graph reader: the roaster app's end-of-roast summary chart ----
