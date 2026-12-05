@@ -4074,6 +4074,31 @@
       resetTimer();
       renderProfileCards();
       renderCalculatorAndSchedule();
+      linkBeanForRecipe(getAllProfiles().find(p => p.id === profileId));
+    }
+    // A starting brew made for one coffee sets Bean used to that coffee, so the brew is logged and rated against it
+    function linkBeanForRecipe(recipe) {
+      if (!recipe || !(recipe.fromGreenId || recipe.fromBagId)) return;
+      const linked = state.linkedRoastId && state.savedRoasts.find(r => r.id === state.linkedRoastId);
+      let batch = null, name = '';
+      if (recipe.fromBagId) {
+        if (linked && linked.id === recipe.fromBagId) return;
+        batch = state.savedRoasts.find(r => r.id === recipe.fromBagId) || null;
+        if (!batch) return;
+      } else {
+        if (linked && linked.greenId === recipe.fromGreenId) return;
+        const g = state.savedGreens.find(x => x.id === recipe.fromGreenId);
+        if (!g) return;
+        batch = latestOwnBatch(g.id);
+        name = g.name;
+      }
+      state.linkedRoastId = batch ? batch.id : '';
+      const bean = document.getElementById('brew-bean-name');
+      if (bean) bean.value = batch ? batch.title : name;
+      renderBrewBatchSelect();
+      renderRoastBrewTip(getActiveProfile(), state.customRatio || getActiveProfile().defaultRatio);
+      updateBrewLogMeta();
+      saveLastBrew();
     }
 
     function handleDoseInput(val, fromSlider) {
@@ -8230,19 +8255,8 @@
       const g = state.savedGreens.find(x => x.id === greenId);
       if (!g) return;
       const scale = (scaleId && ROAST_SCALE.find(x => x.id === scaleId)) || greenTarget(g);
+      // selectProfile, inside applyStartBrew, points Bean used at this coffee
       applyStartBrew(g, scale, { fromGreenId: g.id });
-      // Bean used follows this coffee: keep a linked batch of it, else its newest batch, else just its name
-      const linked = state.linkedRoastId && state.savedRoasts.find(r => r.id === state.linkedRoastId);
-      if (!linked || linked.greenId !== g.id) {
-        const batch = latestOwnBatch(g.id);
-        state.linkedRoastId = batch ? batch.id : '';
-        const bean = document.getElementById('brew-bean-name');
-        if (bean) bean.value = batch ? batch.title : g.name;
-        renderBrewBatchSelect();
-        renderRoastBrewTip(getActiveProfile(), state.customRatio || getActiveProfile().defaultRatio);
-        updateBrewLogMeta();
-        saveLastBrew();
-      }
     }
     // A bag of roasted beans you bought, read like a green coffee's details
     const BAG_LEVEL_SCALE = { nordic: 'city-minus', light: 'city', medium: 'full-city', dark: 'french' };
