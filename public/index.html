@@ -1243,6 +1243,28 @@
   </div>
 
   <!-- Import a profile exported from the roaster's own app (FAN / HEATER rows) -->
+  <!-- Starting profile for a green coffee -->
+  <div id="start-modal" role="dialog" aria-modal="true" aria-labelledby="sp-title" onclick="if (event.target === this) closeStartProfile()" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4">
+    <div class="sheet w-full max-w-lg rounded-2xl bg-white dark:bg-espresso-900 border border-parchment-200 dark:border-espresso-800 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain">
+      <div class="flex items-start justify-between gap-3">
+        <h3 id="sp-title" class="font-serif text-lg font-bold">Starting Profile</h3>
+        <button onclick="closeStartProfile()" aria-label="Close" class="shrink-0 -mr-2 -mt-1 p-2.5 rounded-xl hover:bg-parchment-100 dark:hover:bg-espresso-800"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-2.5">
+        <label class="block text-xs font-semibold">Aim for
+          <select id="sp-target" onchange="renderStartProfile()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
+        </label>
+        <label class="block text-xs font-semibold">Charge (g)
+          <input id="sp-charge" type="number" min="50" max="250" step="1" oninput="renderStartProfile()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm font-mono bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700" />
+        </label>
+      </div>
+      <div id="sp-out" class="space-y-3"></div>
+      <div class="flex flex-wrap gap-2 pt-1">
+        <button onclick="useStartProfile(false)" class="flex-1 min-h-[44px] px-4 rounded-xl bg-crema-500 hover:bg-crema-600 text-white text-sm font-semibold">Use this profile</button>
+        <button onclick="useStartProfile(true)" class="min-h-[44px] px-4 rounded-xl bg-parchment-100 dark:bg-espresso-800 text-sm font-semibold">Use & download</button>
+      </div>
+    </div>
+  </div>
   <!-- Log a roast from the roaster app: summary graph screenshot + optional profile file -->
   <div id="roast-log-modal" role="dialog" aria-modal="true" aria-labelledby="rl-title" onclick="if (event.target === this) closeRoastLog()" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-sm sm:p-4">
     <div class="sheet w-full max-w-lg rounded-2xl bg-white dark:bg-espresso-900 border border-parchment-200 dark:border-espresso-800 p-5 sm:p-6 shadow-2xl space-y-4 max-h-[92dvh] overflow-y-auto overscroll-contain">
@@ -6016,9 +6038,26 @@
       if (type === 'green') {
         document.getElementById('ee-title').textContent = id ? 'Edit Green Coffee' : 'Add Green Coffee';
         fields.innerHTML = [
+          `<details class="col-span-2 rounded-xl border border-crema-500/30 bg-crema-500/5 p-3" ${id ? '' : 'open'}>
+            <summary class="cursor-pointer text-xs font-semibold">Import from the seller's description</summary>
+            <div class="mt-2 space-y-2">
+              <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">Paste the coffee's description from the seller's page, or pick a screenshot of it. BrewLab fills in origin, process, altitude, variety and the recommended roast range for you to check. Read on this device; nothing is uploaded.</p>
+              <textarea id="ee-n-import" rows="3" placeholder="Paste the description here" class="INP font-mono text-xs"></textarea>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" onclick="importGreenText()" class="min-h-[40px] px-3 rounded-xl bg-crema-500 hover:bg-crema-600 text-white text-xs font-semibold">Read description</button>
+                <label for="ee-n-import-img" class="cursor-pointer inline-flex items-center gap-1.5 min-h-[40px] px-3 rounded-xl border border-parchment-200 dark:border-espresso-700 hover:border-crema-500 text-xs font-semibold"><i data-lucide="image" class="w-3.5 h-3.5 text-crema-500"></i>Or a screenshot</label>
+                <input id="ee-n-import-img" type="file" accept="image/*" class="sr-only" onchange="importGreenImage(this)" />
+              </div>
+              <p id="ee-n-import-status" role="status" class="hidden text-[11px] font-semibold text-crema-700 dark:text-crema-400"></p>
+            </div>
+          </details>`,
           field('ee-n-name', 'Coffee name', text('ee-n-name', item.name, 'maxlength="120" placeholder="e.g. Ethiopia Guji Hambela"'), true),
           field('ee-n-origin', 'Origin', `<select id="ee-n-origin" class="INP">${options(ORIGIN_REGIONS.filter(r => r.id !== 'all'), item.origin)}</select>`),
-          field('ee-n-process', 'Process', text('ee-n-process', item.process, 'maxlength="40" placeholder="Washed, natural…"')),
+          field('ee-n-process', 'Process', `<select id="ee-n-process" class="INP"><option value="">Not sure</option>${GREEN_PROCESSES.map(([k, label]) => `<option value="${label}" ${processKind(item.process) === k ? 'selected' : ''}>${label}</option>`).join('')}</select>`),
+          field('ee-n-alt', 'Altitude (m)', text('ee-n-alt', item.altMin ? (item.altMax && item.altMax !== item.altMin ? `${item.altMin}–${item.altMax}` : item.altMin) : '', 'inputmode="numeric" placeholder="e.g. 1900–2100"')),
+          field('ee-n-variety', 'Variety', text('ee-n-variety', item.variety, 'maxlength="60" placeholder="e.g. Heirloom, Bourbon"')),
+          field('ee-n-rmin', "Seller's range: from", `<select id="ee-n-rmin" class="INP"><option value="">—</option>${ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}" ${item.roastMin === x.id ? 'selected' : ''}>${escapeHTML(x.name)}</option>`).join('')}</select>`),
+          field('ee-n-rmax', 'to', `<select id="ee-n-rmax" class="INP"><option value="">—</option>${ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}" ${item.roastMax === x.id ? 'selected' : ''}>${escapeHTML(x.name)}</option>`).join('')}</select>`),
           field('ee-n-weight', 'Amount bought (g)', `<input id="ee-n-weight" type="number" min="1" max="100000" step="1" value="${escapeHTML(item.weightG)}" class="INP font-mono" />`),
           field('ee-n-price', `Price paid (${escapeHTML(prefs.currency || 'USD')})`, money('ee-n-price', item.price)),
           field('ee-n-date', 'Bought on', `<input id="ee-n-date" type="date" value="${dateInputValue(item.boughtAt)}" class="INP" />`),
@@ -6097,6 +6136,7 @@
 
       const priceOf = fid => { const n = parseFloat(val(fid)); return n > 0 ? Math.round(n * 100) / 100 : 0; };
       if (type === 'green') {
+        if (!id) greenJustAdded = true;
         const name = val('ee-n-name').trim();
         if (!name) return showError('Give the green coffee a name.');
         const weight = parseFloat(val('ee-n-weight'));
@@ -6116,6 +6156,10 @@
           name: name.slice(0, 120),
           origin: val('ee-n-origin'),
           process: val('ee-n-process').trim().slice(0, 40),
+          ...parseAltitudeInput(val('ee-n-alt')),
+          variety: val('ee-n-variety').trim().slice(0, 60),
+          roastMin: val('ee-n-rmin'),
+          roastMax: val('ee-n-rmax'),
           weightG: Math.round(weight),
           price: priceOf('ee-n-price'),
           boughtAt,
@@ -6228,6 +6272,14 @@
       closeEditEntryModal();
       renderJournalView();
       if (beanPage.id) renderBeanPage();
+      if (type === 'green') {
+        renderRoasterData();
+        if (greenJustAdded && state.savedGreens[0]) {
+          const g = state.savedGreens[0];
+          showToast(`Added <strong>${escapeHTML(g.name)}</strong>. Want a starting roast profile for it?`, { label: 'Starting profile', run: () => openStartProfile(g.id) }, 12000);
+        }
+        greenJustAdded = false;
+      }
       if (!stored) showToast('This browser is out of space, so the change is only kept until you close BrewLab. Remove some bag photos or back up and clear old entries.');
     }
 
@@ -6444,7 +6496,7 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="font-semibold text-sm break-words">${escapeHTML(g.name)}</div>
-                <div class="${sub}">${escapeHTML([region, g.process, perKg].filter(Boolean).join(' · '))}</div>
+                <div class="${sub}">${escapeHTML([region, g.process, g.altMin ? `${g.altMin}${g.altMax && g.altMax !== g.altMin ? '–' + g.altMax : ''} m` : '', g.variety, perKg].filter(Boolean).join(' · '))}</div>
               </div>
               <div class="flex gap-1 shrink-0">
                 <button onclick="openEditEntryModal('green', '${id}')" aria-label="Edit ${escapeHTML(g.name)}" class="p-2 rounded-lg hover:bg-parchment-100 dark:hover:bg-espresso-800"><i data-lucide="pencil" class="w-3.5 h-3.5"></i></button>
@@ -6457,6 +6509,9 @@
               <span class="${sub}">${st.roasts} roast${st.roasts === 1 ? '' : 's'} so far${g.finished ? '' : ` · about ${st.roastsLeft} more`}</span>
             </div>
             <div class="h-2 rounded-full bg-crema-500/20"><div class="h-2 rounded-full ${st.low || st.empty ? 'bg-amber-500' : 'bg-crema-500'}" style="width:${st.pct.toFixed(1)}%"></div></div>
+            ${g.finished ? '' : (() => { const k = keeperPresetForGreen(g); return k
+              ? `<button onclick="useKeeperForGreen('${id}')" class="w-full text-left text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline">★ ${escapeHTML(k.name)}: load it</button>`
+              : `<button onclick="openStartProfile('${id}')" class="inline-flex items-center gap-1.5 min-h-[36px] px-3 rounded-lg text-[11px] font-semibold bg-crema-500/15 text-crema-700 dark:text-crema-400 border border-crema-500/30 hover:bg-crema-500/25"><i data-lucide="sparkles" class="w-3.5 h-3.5"></i>Starting profile</button>`; })()}
           </div>`;
       };
       const active = state.savedGreens.filter(g => !g.finished);
@@ -7288,6 +7343,268 @@
       showToast(`Filled in from the graph${roastLog.csv ? ` (profile <strong>${escapeHTML(preset.name)}</strong>${changes.length ? `, with your changes by hand` : ''})` : ` (<strong>${escapeHTML(preset.name)}</strong>)`}. <strong>Next:</strong> enter the roasted weight and tap Save to Journal.`, null, 12000);
     }
 
+
+
+    // ---- Green coffee: details, seller-description import and a starting profile ----
+    const GREEN_PROCESSES = [['washed', 'Washed'], ['natural', 'Natural (dry process)'], ['honey', 'Honey / pulped natural'], ['wet-hulled', 'Wet-hulled'], ['anaerobic', 'Anaerobic / experimental'], ['decaf', 'Decaf']];
+    let greenJustAdded = false;
+    function processKind(text) {
+      const t = String(text || '').toLowerCase();
+      if (!t) return '';
+      if (/decaf|swiss water|mountain water|sugar ?cane|e\.?a\.? process/.test(t)) return 'decaf';
+      if (/anaerobic|carbonic|co-?ferment|thermal shock|experimental|infused/.test(t)) return 'anaerobic';
+      if (/honey|pulped natural|semi[- ]washed/.test(t)) return 'honey';
+      if (/wet[- ]hulled|giling basah|semi[- ]dry/.test(t)) return 'wet-hulled';
+      if (/natural|dry[- ]process|dry[- ]processed|sun[- ]dried|unwashed/.test(t)) return 'natural';
+      if (/washed|wet[- ]process|fully washed|wet[- ]milled/.test(t)) return 'washed';
+      return '';
+    }
+    function parseAltitudeInput(v) {
+      const nums = String(v || '').replace(/,(\d{3})/g, '$1').match(/\d{3,5}/g);
+      if (!nums) return { altMin: null, altMax: null };
+      let [a, b] = nums.slice(0, 2).map(Number);
+      if (b == null) b = a;
+      const feet = /ft|feet/i.test(v) || a > 3500;
+      if (feet) { a = Math.round(a / 3.281); b = Math.round(b / 3.281); }
+      return { altMin: Math.min(a, b), altMax: Math.max(a, b) };
+    }
+    const COUNTRY_REGIONS = [
+      [/ethiopia|kenya|rwanda|burundi|tanzania|uganda|congo|\bdrc\b|yemen|malawi|zambia|zimbabwe|kivu/i, 'ethiopia'],
+      [/colombia|brazil|peru|bolivia|ecuador|venezuela/i, 'colombia'],
+      [/guatemala|honduras|costa rica|el salvador|nicaragua|panama|mexico|jamaica|haiti|dominican|cuba|puerto rico/i, 'central'],
+      [/sumatra|indonesia|java\b|sulawesi|papua|\bpng\b|india|myanmar|burma|thailand|vietnam|timor|china|yunnan|laos|philippines|hawaii|kona|bali|flores/i, 'asia']
+    ];
+    const SCALE_WORDS = [[/full\s*city\s*\+|full\s*city\s*plus|\bfc\+/i, 'full-city-plus'], [/full\s*city(?!\s*\+)(?!\s*plus)/i, 'full-city'], [/city\s*\+|city\s*plus/i, 'city-plus'], [/city\s*-|city\s*minus/i, 'city-minus'], [/\bcity\b/i, 'city'], [/vienna|french/i, 'french']];
+    function scaleWordsIn(seg) {
+      const hits = [];
+      let rest = seg;
+      // Longest names first, removing each match so "City" isn't also counted inside "Full City+"
+      for (const [re, id] of SCALE_WORDS) {
+        const g = new RegExp(re.source, 'gi');
+        rest = rest.replace(g, () => { hits.push(id); return ' '; });
+      }
+      return hits;
+    }
+    function parseGreenDescription(text) {
+      const t = String(text || '').replace(/\r/g, '');
+      const out = {};
+      const lines = t.split('\n').map(l => l.trim()).filter(Boolean);
+      const first = lines[0];
+      if (first && !/^[^:]{1,25}:/.test(first) && !/^(process|region|altitude|variet)/i.test(first)) {
+        // One-line descriptions: keep the part before the first comma or full stop, and drop altitude or process words at the end
+        const nm = (first.length > 50 ? first.split(/[.,;]/)[0] : first).replace(/\s+\d[\d,]*\s*(?:m|masl|ft)\b.*$/i, '').trim();
+        if (nm && nm.length <= 90) out.name = nm;
+      }
+      const label = re => { const m = t.match(re); return m ? m[1].trim() : ''; };
+      if (/decaf/i.test(t)) out.origin = 'decaf';
+      else for (const [re, id] of COUNTRY_REGIONS) if (re.test(t)) { out.origin = id; break; }
+      const procLine = label(/process(?:ing)?(?:\s*method)?\s*[:\-–]\s*([^\n]+)/i);
+      const kind = processKind(procLine) || processKind(t.match(/[^.\n]*(?:process|processed|natural|washed|honey|anaerobic|wet[- ]hulled)[^.\n]*/i)?.[0]);
+      if (kind) out.process = (GREEN_PROCESSES.find(([k]) => k === kind) || [])[1];
+      const altLine = label(/(?:altitude|elevation|grown at|growing altitude)\s*[:\-–]?\s*([^\n]+)/i);
+      const altSrc = altLine || (t.match(/\d[\d,]{2,5}\s*(?:-|–|to)?\s*(?:\d[\d,]{2,5})?\s*(?:m\b|masl|meters|metres|m\.a\.s\.l|ft|feet)/i) || [''])[0];
+      const alt = parseAltitudeInput(altSrc);
+      if (alt.altMin && alt.altMin >= 300 && alt.altMax <= 3000) Object.assign(out, alt);
+      const variety = label(/(?:cultivars?|variet(?:y|ies|als?))\s*[:\-–]\s*([^\n]+)/i);
+      if (variety) out.variety = variety.split(/\.\s|;/)[0].replace(/\.$/, '').trim().slice(0, 60);
+      const roastSeg = (t.match(/(?:roast(?:ing)?\s*(?:recommendations?|level|range|suggestions?|notes?)|recommended\s+roast|roast\s*:)[^\n]{0,140}/i) || t.match(/\b(?:city|full\s*city|french|vienna)[^\n]{0,30}\b(?:to|through|-|–)\b[^\n]{0,30}/i) || t.match(/\broast\w*\b[^\n]{0,50}/i) || [''])[0];
+      const hits = scaleWordsIn(roastSeg).map(id => ROAST_SCALE.findIndex(x => x.id === id)).filter(i => i > 0);
+      if (hits.length) {
+        out.roastMin = ROAST_SCALE[Math.min(...hits)].id;
+        out.roastMax = ROAST_SCALE[Math.min(6, Math.max(...hits))].id;
+      }
+      return out;
+    }
+    function fillGreenForm(d) {
+      const set = (id, v) => { const el = document.getElementById(id); if (el && v != null && v !== '') el.value = v; };
+      const nameEl = document.getElementById('ee-n-name');
+      if (d.name && nameEl && !nameEl.value.trim()) nameEl.value = d.name.slice(0, 120);
+      set('ee-n-origin', d.origin); set('ee-n-process', d.process); set('ee-n-variety', d.variety);
+      if (d.altMin) set('ee-n-alt', d.altMax && d.altMax !== d.altMin ? `${d.altMin}–${d.altMax}` : String(d.altMin));
+      set('ee-n-rmin', d.roastMin); set('ee-n-rmax', d.roastMax);
+      const found = [d.origin && 'origin', d.process && 'process', d.altMin && 'altitude', d.variety && 'variety', d.roastMin && 'roast range'].filter(Boolean);
+      const st = document.getElementById('ee-n-import-status');
+      st.textContent = found.length ? `Filled in ${found.join(', ')}. Check them below.` : "Couldn't find origin, process, altitude or roast range in that text. Fill them in below.";
+      st.classList.remove('hidden');
+    }
+    function importGreenText() {
+      fillGreenForm(parseGreenDescription(document.getElementById('ee-n-import').value));
+    }
+    async function importGreenImage(input) {
+      const file = input.files && input.files[0];
+      if (!file) return;
+      const st = document.getElementById('ee-n-import-status');
+      st.textContent = 'Reading the screenshot…'; st.classList.remove('hidden');
+      ocrLogger = m => { if (m.status === 'loading language traineddata' || m.status === 'loading tesseract core') st.textContent = `Getting the screenshot reader ready (first time only, about 13 MB)… ${Math.round((m.progress || 0) * 100)}%`; };
+      try {
+        const c = await imageToCanvas(file);
+        const worker = await getOcrWorker();
+        await worker.setParameters({ tessedit_pageseg_mode: '3', tessedit_char_whitelist: '' });
+        const { data } = await worker.recognize(c);
+        document.getElementById('ee-n-import').value = data.text.trim();
+        fillGreenForm(parseGreenDescription(data.text));
+      } catch (e) {
+        st.textContent = "Couldn't read that screenshot. Paste the description instead.";
+      }
+    }
+
+    // Target level for a green: the middle of the seller's range, else City+
+    function greenTarget(g) {
+      const i = id => ROAST_SCALE.findIndex(x => x.id === id);
+      const a = i(g.roastMin), b = i(g.roastMax);
+      if (a > 0 && b > 0) return ROAST_SCALE[Math.round((Math.min(a, b) + Math.max(a, b)) / 2)];
+      if (a > 0 || b > 0) return ROAST_SCALE[Math.max(a, b)];
+      return ROAST_SCALE.find(x => x.id === 'city-plus');
+    }
+    const START_DTR = { 'city-minus': 13, city: 14, 'city-plus': 16, 'full-city': 18, 'full-city-plus': 19, french: 20 };
+    // Rules of thumb for a fluid bed roaster, from the bean's details
+    function generateStarter(g, target, charge) {
+      const heat = [2, 3, 4, 5, 6, 7, 7, 7, 6, 5], fan = [9, 9, 9, 8, 8, 7, 7, 6, 6, 6];
+      const reasons = [];
+      const bump = (from, to, d) => { for (let m = from; m <= to && m < heat.length; m++) heat[m] = Math.min(9, Math.max(1, heat[m] + d)); };
+      const kind = processKind(g.process);
+      const alt = g.altMin ? (g.altMin + (g.altMax || g.altMin)) / 2 : null;
+      reasons.push('Starts from a gentle ramp: heat climbing from 2 to 7 by minute 5, fan high early to keep the beans moving while they are heavy and wet, then easing off.');
+      if (alt && alt >= 1800) { bump(2, 5, 1); reasons.push(`Grown high (about ${Math.round(alt)} m), so the beans are dense: heat up 1 in minutes 2–5 to get through drying and browning.`); }
+      else if (alt && alt < 1200) { bump(3, 6, -1); reasons.push(`Grown low (about ${Math.round(alt)} m), so the beans are softer and take heat fast: heat down 1 in minutes 3–6.`); }
+      if (kind === 'natural' || kind === 'honey' || kind === 'anaerobic') { bump(7, 9, -1); reasons.push(`${kind === 'natural' ? 'Naturals' : kind === 'honey' ? 'Honeys' : 'Anaerobic and experimental coffees'} carry more sugar and run hot near first crack: heat down 1 in minutes 7–9 for a gentler finish and less risk of scorching.`); }
+      if (kind === 'wet-hulled') { bump(2, 4, -1); reasons.push('Wet-hulled beans are lower in density and moister: gentler heat in minutes 2–4 so the outside does not race ahead.'); }
+      if (kind === 'decaf') { bump(6, 9, -1); reasons.push('Decaf browns faster and looks darker than it is: heat down 1 from minute 6, and go by temperature more than colour.'); }
+      const c = Number(charge) || 120;
+      if (c < 150) { for (let m = 0; m < fan.length; m++) fan[m] = Math.max(4, fan[m] - 1); reasons.push(`A smaller charge (${c} g) needs less air: fan 1 lower throughout so the beans still heat up.`); }
+      const fcSec = 480;
+      const dtr = START_DTR[target.id] || 16;
+      const dropSec = Math.round(fcSec / (1 - dtr / 100) / 5) * 5;
+      const heating = Math.min(RA_SLOTS - 3, Math.max(9, Math.ceil((dropSec + 20) / 60)));
+      while (heat.length < heating) { heat.push(heat[heat.length - 1]); fan.push(fan[fan.length - 1]); }
+      heat.length = heating; fan.length = heating;
+      reasons.push(`Aiming for ${target.name}: first crack around 8:00, drop around ${formatShortTime(dropSec)} (about ${dtr}% development) at about ${fmtRoastTemp(target.f)}. The heater switches off at ${heating}:00 as a safety net.`);
+      return { fan, heat, coolFan: 9, fcSec, dropSec, reasons };
+    }
+    // Best starting point: your profile for this coffee, your on-target profile for a similar one, or a generated starter
+    function suggestStart(g, opts = {}) {
+      const target = opts.target || greenTarget(g);
+      const presets = getAllSR900Presets();
+      if (!opts.fresh) {
+        const keeper = keeperPresetForGreen(g);
+        if (keeper) return { source: 'keeper', preset: keeper, target, reasons: [`You marked ${keeper.name} as your profile for ${g.name}.`] };
+        const kind = processKind(g.process);
+        const alt = g.altMin ? (g.altMin + (g.altMax || g.altMin)) / 2 : null;
+        const nameKey = String(g.name || '').trim().toLowerCase();
+        const cands = [];
+        state.savedRoasts.forEach(r => {
+          const g2 = state.savedGreens.find(x => x.id === r.greenId);
+          if (!g2 || String(g2.name || '').trim().toLowerCase() === nameKey) return;
+          const onT = r.roastScale === target.id || g2.keeperBatchId === r.id;
+          if (!onT || !kind || processKind(g2.process) !== kind) return;
+          const preset = presets.find(p => p.id === roastPresetKey(r, presets));
+          if (!preset) return;
+          const alt2 = g2.altMin ? (g2.altMin + (g2.altMax || g2.altMin)) / 2 : null;
+          const altGap = alt && alt2 ? Math.abs(alt - alt2) : null;
+          let score = 3;
+          if (g2.origin && g2.origin === g.origin) score += 2;
+          if (altGap != null) score += altGap <= 250 ? 2 : altGap <= 500 ? 1 : -1;
+          if (g2.keeperBatchId === r.id) score += 1;
+          cands.push({ r, g2, preset, score, altGap, t: new Date(r.roastedAt).getTime() });
+        });
+        cands.sort((a, b) => b.score - a.score || b.t - a.t);
+        const best = cands[0];
+        if (best && best.score >= 4) {
+          const why = ['same process'];
+          if (best.g2.origin === g.origin) why.push('same region');
+          if (best.altGap != null && best.altGap <= 500) why.push('similar altitude');
+          return { source: 'similar', preset: best.preset, target, reasons: [`${best.preset.name} hit ${target.name} on ${best.g2.name} (${why.join(', ')}). Your own results beat general rules, so start from it.`] };
+        }
+      }
+      const charge = opts.charge || Number(document.getElementById('green-weight-input')?.value) || 120;
+      const gen = generateStarter(g, target, charge);
+      return { source: 'generated', target, charge, ...gen };
+    }
+
+    const startState = { greenId: '', target: null, fresh: false, result: null };
+    function openStartProfile(greenId) {
+      const g = state.savedGreens.find(x => x.id === greenId);
+      if (!g) return;
+      startState.greenId = greenId; startState.target = greenTarget(g); startState.fresh = false;
+      const tSel = document.getElementById('sp-target');
+      tSel.innerHTML = ROAST_SCALE.slice(1, 7).map(x => `<option value="${x.id}">${escapeHTML(x.name)}</option>`).join('');
+      tSel.value = startState.target.id;
+      document.getElementById('sp-charge').value = Number(document.getElementById('green-weight-input').value) || 120;
+      document.getElementById('sp-title').textContent = `Starting Profile: ${g.name}`;
+      renderStartProfile();
+      document.getElementById('start-modal').classList.remove('hidden');
+    }
+    function closeStartProfile() { document.getElementById('start-modal').classList.add('hidden'); }
+    function renderStartProfile() {
+      const g = state.savedGreens.find(x => x.id === startState.greenId);
+      if (!g) return;
+      startState.target = ROAST_SCALE.find(x => x.id === document.getElementById('sp-target').value) || greenTarget(g);
+      const charge = Math.min(250, Math.max(50, Number(document.getElementById('sp-charge').value) || 120));
+      const r = suggestStart(g, { target: startState.target, fresh: startState.fresh, charge });
+      startState.result = r;
+      const src = { keeper: 'Your profile for this coffee', similar: 'From your roasts of a similar coffee', generated: 'Generated from the bean details' }[r.source];
+      const range = g.roastMin || g.roastMax ? `Seller's range: ${[g.roastMin, g.roastMax].filter(Boolean).map(id => roastScaleName(id)).join(' to ')}. ` : '';
+      const missing = [!processKind(g.process) && 'process', !g.altMin && 'altitude', !(g.roastMin || g.roastMax) && 'roast range'].filter(Boolean);
+      const lv = r.source === 'generated' ? r : presetMinutes(r.preset);
+      const head = lv.fan.map((_, i) => `<th scope="col" class="px-1 py-1 font-normal text-espresso-700/70 dark:text-parchment-300/70">${i}</th>`).join('');
+      const row = (k, label) => `<tr><th scope="row" class="px-2 py-1 text-left font-semibold">${label}</th>${lv[k].map(v => `<td class="px-1 py-1">${v}</td>`).join('')}</tr>`;
+      const outG = Math.round(charge * (1 - startState.target.loss / 100));
+      document.getElementById('sp-out').innerHTML = `
+        <p class="text-xs"><span class="inline-block px-2 py-0.5 rounded-md bg-crema-500/15 text-crema-700 dark:text-crema-400 font-semibold">${src}</span> ${r.source !== 'generated' ? `<strong>${escapeHTML(r.preset.name)}</strong>` : ''}</p>
+        <p class="text-xs">${escapeHTML(range)}Target <strong>${escapeHTML(startState.target.name)}</strong>: drop at about ${escapeHTML(fmtRoastTemp(startState.target.f))}, about ${outG} g out of ${charge} g.</p>
+        <ul class="list-disc pl-5 space-y-1 text-xs">${r.reasons.map(x => `<li>${escapeHTML(x)}</li>`).join('')}</ul>
+        <div class="overflow-x-auto rounded-xl border border-parchment-200 dark:border-espresso-800">
+          <table class="text-[11px] font-mono text-center border-collapse"><caption class="sr-only">Starting fan and heat for each minute</caption>
+            <thead><tr><th scope="col" class="px-2 py-1 text-left font-normal">Minute</th>${head}</tr></thead>
+            <tbody>${row('fan', 'Fan')}${row('heat', 'Heat')}</tbody></table>
+        </div>
+        ${missing.length && r.source === 'generated' ? `<p class="text-[11px] text-amber-700 dark:text-amber-400">Add the ${missing.join(', ')} to this green coffee for a better fit (Edit, or import the seller's description).</p>` : ''}
+        <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">A starting point, not a tested recipe: watch and listen on the first roast, then log it and the coach fine-tunes from there.</p>
+        ${r.source !== 'generated' ? '<button onclick="startState.fresh = true; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Generate a fresh starter from the bean details instead</button>' : (startState.fresh ? '<button onclick="startState.fresh = false; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Back to your own profile</button>' : '')}`;
+    }
+    function useStartProfile(download) {
+      const g = state.savedGreens.find(x => x.id === startState.greenId);
+      const r = startState.result;
+      if (!g || !r) return;
+      let preset = r.preset;
+      if (r.source === 'generated') {
+        const charge = r.charge;
+        const names = new Set(getAllSR900Presets().map(p => p.name));
+        const base = /city|french|vienna/i.test(g.name) ? g.name : `${g.name} ${startState.target.name}`;
+        let name = base.slice(0, 74), n = 2;
+        while (names.has(name)) name = `${base.slice(0, 70)} (${n++})`;
+        preset = presetFromLevels(name, { fan: r.fan, heat: r.heat, coolFan: r.coolFan }, {
+          roastLevel: startState.target.level, coachTarget: startState.target.id,
+          charge: `${charge}g`, greenG: charge, dropG: +(charge * (1 - startState.target.loss / 100)).toFixed(1),
+          fcSec: r.fcSec, dropSec: r.dropSec,
+          desc: `Starting profile for ${g.name}, aiming for ${startState.target.name}.`,
+          techNotes: r.reasons.join(' ').slice(0, 800)
+        });
+        touchItem('preset', preset);
+        state.customPresets.push(preset);
+        persistData();
+      }
+      document.getElementById('roast-green-select').value = g.id;
+      if (g.origin) document.getElementById('roast-origin-select').value = g.origin;
+      selectSR900Preset(preset.id);
+      if (r.charge) document.getElementById('green-weight-input').value = r.charge;
+      calculateRoastMetrics();
+      updateRoastGreenNote();
+      closeStartProfile();
+      renderRoasterData();
+      if (download) downloadRoasterAppProfile();
+      document.getElementById('sr900-curve-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      showToast(`Loaded <strong>${escapeHTML(preset.name)}</strong> for ${escapeHTML(g.name)}${download ? ' and downloaded it for the roaster app' : ''}. Roast it, then log the roast and the coach takes it from there.`);
+    }
+    function useKeeperForGreen(id) {
+      const g = state.savedGreens.find(x => x.id === id);
+      const k = keeperPresetForGreen(g);
+      if (!k) return;
+      document.getElementById('roast-green-select').value = g.id;
+      selectSR900Preset(k.id);
+      updateRoastGreenNote();
+      document.getElementById('sr900-curve-title')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
 
     // ---- Coach: what comes after a roast hits its target ----
     // The green coffee a profile is pinned to (by id, or any bag of the same name)
@@ -8676,6 +8993,7 @@
         closeRoastTechModal();
         closeProfileImport();
         closeRoastLog();
+        closeStartProfile();
         closeCustomProfileModal();
         closeRecipeModal();
         if (document.getElementById('edit-entry-modal').classList.contains('hidden')) closeBeanPage();

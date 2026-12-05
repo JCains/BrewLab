@@ -83,7 +83,12 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Profile versions:** copy any profile as "v2", change one thing, and compare.
 - **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
 - **Green coffee stock:** each roast takes its charge out of the green coffee it used; with a price, BrewLab
-  works out the cost per cup.
+  works out the cost per cup. Paste the seller's description (or pick a screenshot of it) and BrewLab fills in
+  origin, process, altitude, variety and the recommended roast range.
+- **Starting profile for a new green coffee:** BrewLab uses the best information it has: your own profile for
+  that coffee, then a profile that hit the target on a similar coffee you've roasted (same process, similar
+  region and altitude), then a starter built from the bean's details with each adjustment explained. Use it,
+  or download it for the roaster app, then log the roast and the coach takes over.
 - **Simple mode:** if you don't roast, hide the roaster entirely (**Settings**).
 
 **Journal and sharing**
