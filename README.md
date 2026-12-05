@@ -75,6 +75,10 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Roast level:** names the level (City to French) from drop temperature and weight loss.
 - **Profile coach:** pick a logged roast and the level you're aiming for; it suggests a v2 minute by
   minute, with the reasons.
+- **When a roast hits its target:** the coach checks drop temperature, weight loss and development, then
+  hands over to the cup: rest countdown, Brew this batch, and after 2–3 rated cups either "dialed in" or one
+  small change. Mark the profile as yours for that green coffee and BrewLab loads it when you pick that
+  coffee. Later roasts on the same profile are compared with the on-target one to show drift.
 - **Brew this batch:** suggests water temperature, ratio, grind and agitation for the batch's roast level.
 - **Profile versions:** copy any profile as "v2", change one thing, and compare.
 - **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
