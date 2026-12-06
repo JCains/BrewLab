@@ -3612,14 +3612,37 @@
       if (!v.length) return 0;
       return Math.max(-15, Math.min(15, Math.round(v[v.length >> 1] - SCALE_FC_F)));
     }
+    function provenDropFor(preset, green, scale) {
+      const all = getAllSR900Presets();
+      const fam = new Set([preset.id]);
+      let cur = preset, guard = 0;
+      while (cur && cur.parentId && guard++ < 50) { fam.add(cur.parentId); cur = all.find(x => x.id === cur.parentId); }
+      const cands = state.savedRoasts.filter(r => !isBag(r) && Number(r.dropTempF) > 0 && Number(r.weightLoss) > 0
+        && ((green && green.id && r.greenId === green.id) || fam.has(r.presetId))
+        && roastScaleBy('loss', Number(r.weightLoss)).id === scale.id).map(r => {
+        const ratings = state.savedBrews.filter(b => b.roastId === r.id && Number(b.rating) > 0).map(b => Number(b.rating));
+        return { r, avg: ratings.length ? ratings.reduce((x, y) => x + y, 0) / ratings.length : null, t: new Date(r.roastedAt).getTime() };
+      }).filter(c => c.avg == null || c.avg > 2);
+      // Well-rated first, then the newest
+      cands.sort((a, b) => ((b.avg || 0) >= 3.5) - ((a.avg || 0) >= 3.5) || b.t - a.t);
+      return cands[0] || null;
+    }
     function coolTarget(preset, green) {
       if (!preset) return null;
       const scale = ROAST_SCALE.find(x => x.id === (preset.coachTarget || LEVEL_TO_SCALE[preset.roastLevel])) || ROAST_SCALE.find(x => x.id === 'city-plus');
-      const offset = probeOffsetF();
-      const tempF = scale.f + offset;
+      let offset = probeOffsetF();
+      let tempF = scale.f + offset;
       let dtr = COOL_DTR[scale.id] || 16;
       const kind = green ? processKind(green.process) : '';
       const notes = [];
+      // Your own result beats the estimate: a batch of this coffee (or this profile's family) that reached
+      // the level by weight loss, and wasn't rated poorly, sets the temperature
+      const proven = provenDropFor(preset, green, scale);
+      if (proven) {
+        tempF = Math.round(Number(proven.r.dropTempF));
+        offset = 0;
+        notes.push(`From your own roast: ${proven.r.title} reached ${scale.name} by weight (${Number(proven.r.weightLoss).toFixed(1)}% loss) when it ended at ${fmtRoastTemp(tempF)}${proven.avg ? `, and you rated its cups ${proven.avg.toFixed(1)}★` : ''}. So this matches that rather than the estimate from your probe.${proven.avg ? '' : ' Rate its cups: if they come out 2★ or less, it goes back to the estimate.'}`);
+      }
       if (['natural', 'anaerobic', 'honey'].includes(kind)) { dtr -= 1; notes.push(`${kind === 'honey' ? 'Honey' : kind === 'natural' ? 'Natural' : 'Anaerobic'}: about 1% less development, since these tend to reach first crack later and taste heavy when pushed.`); }
       if (green && green.blend) { dtr += 1; notes.push('Blend: about 1% more development so the denser beans in the mix catch up. Wait for the crack to get going properly before counting from it.'); }
       const fc = Number(preset.fcSec) || null;
