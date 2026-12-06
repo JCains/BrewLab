@@ -3617,9 +3617,13 @@
       const fam = new Set([preset.id]);
       let cur = preset, guard = 0;
       while (cur && cur.parentId && guard++ < 50) { fam.add(cur.parentId); cur = all.find(x => x.id === cur.parentId); }
-      const cands = state.savedRoasts.filter(r => !isBag(r) && Number(r.dropTempF) > 0 && Number(r.weightLoss) > 0
-        && ((green && green.id && r.greenId === green.id) || fam.has(r.presetId))
-        && roastScaleBy('loss', Number(r.weightLoss)).id === scale.id).map(r => {
+      const related = state.savedRoasts.filter(r => !isBag(r) && Number(r.dropTempF) > 0 && Number(r.weightLoss) > 0
+        && ((green && green.id && r.greenId === green.id) || fam.has(r.presetId)));
+      const lvl = r => ROAST_SCALE.indexOf(roastScaleBy('loss', Number(r.weightLoss)));
+      const target = ROAST_SCALE.indexOf(scale);
+      const cands = related.filter(r => lvl(r) === target
+        // A newer roast that ended as hot or cooler and still came out darker overrules it (a hotter profile carries further)
+        && !related.some(n => new Date(n.roastedAt) > new Date(r.roastedAt) && lvl(n) > target && Number(n.dropTempF) <= Number(r.dropTempF) + 3)).map(r => {
         const ratings = state.savedBrews.filter(b => b.roastId === r.id && Number(b.rating) > 0).map(b => Number(b.rating));
         return { r, avg: ratings.length ? ratings.reduce((x, y) => x + y, 0) / ratings.length : null, t: new Date(r.roastedAt).getTime() };
       }).filter(c => c.avg == null || c.avg > 2);
