@@ -1317,8 +1317,9 @@
       </div>
       <div id="rl-preset-wrap" class="space-y-2">
         <label class="block text-xs font-semibold">Or the BrewLab profile you roasted with
-          <select id="rl-preset" onchange="renderRoastLogPreset()" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
+          <select id="rl-preset" onchange="renderRoastLogPreset(); document.getElementById('rl-preset-match').classList.add('hidden')" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700"></select>
         </label>
+        <p id="rl-preset-match" role="status" class="hidden text-[11px] font-semibold text-emerald-700 dark:text-emerald-400"></p>
         <label id="rl-newname-wrap" class="hidden block text-xs font-semibold">Name for the new profile
           <input id="rl-newname" type="text" maxlength="74" placeholder="e.g. Guji Tuku City Plus" class="mt-1 w-full px-3 py-2 rounded-xl text-sm bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700" />
         </label>
@@ -6428,6 +6429,7 @@
           field('ee-r-drop', 'Roasted drop (g)', `<input id="ee-r-drop" type="number" step="0.1" value="${escapeHTML(item.dropG)}" class="INP font-mono" />`),
           field('ee-r-fctemp', `First crack temp (°${prefs.tempUnit === 'F' ? 'F' : 'C'})`, `<input id="ee-r-fctemp" type="number" step="1" value="${item.fcTempF ? Math.round(fromF(item.fcTempF)) : ''}" class="INP font-mono" />`),
           field('ee-r-droptemp', `Drop temp (°${prefs.tempUnit === 'F' ? 'F' : 'C'})`, `<input id="ee-r-droptemp" type="number" step="1" value="${item.dropTempF ? Math.round(fromF(item.dropTempF)) : ''}" class="INP font-mono" />`),
+          ...(isBag(item) ? [] : [field('ee-r-preset', 'Profile used', `<select id="ee-r-preset" class="INP">${(() => { const all = getAllSR900Presets(); const cur = roastPresetKey(item, all); return (cur.startsWith('name:') ? `<option value="" selected>${escapeHTML(item.presetName || 'Unknown profile')}</option>` : '') + all.filter(p => !p.archived || p.id === cur).map(p => `<option value="${escapeHTML(p.id)}" ${p.id === cur ? 'selected' : ''}>${escapeHTML(p.name)}</option>`).join(''); })()}</select>`, true)]),
           field('ee-r-greensrc', 'Green coffee used', `<select id="ee-r-greensrc" class="INP"><option value="">Not tracked</option>${options(state.savedGreens.filter(g => !g.finished || g.id === item.greenId).map(g => ({ id: g.id, label: g.name })), item.greenId)}</select>`, true),
           field('ee-r-notes', 'Notes', text('ee-r-notes', item.notes, 'maxlength="500"'), true)
         ].join('');
@@ -6570,6 +6572,15 @@
           notes: val('ee-r-notes').trim().slice(0, 500)
         });
         item.roastScale = roastScaleInfo({ fcTempF: item.fcTempF, dropTempF: item.dropTempF, loss: item.weightLoss }).primary?.id || '';
+        // A different profile picked: relink the batch, and keep "what you ran" only where it differs from it
+        const newPreset = val('ee-r-preset') && getAllSR900Presets().find(p => p.id === val('ee-r-preset'));
+        if (newPreset && newPreset.id !== item.presetId) {
+          const ran = item.asRoasted || (() => { const old = getAllSR900Presets().find(p => p.id === item.presetId); return old ? { ...presetMinutes(old), coolFan: 9 } : null; })();
+          item.presetId = newPreset.id; item.presetName = newPreset.name;
+          if (ran && !sameLevels(ran, presetMinutes(newPreset))) item.asRoasted = ran; else delete item.asRoasted;
+          delete item.coachedPresetId;
+          coachSelectId = item.id;
+        }
         touchItem('roast', item);
         renderBrewBatchSelect();
       } else {
@@ -7646,10 +7657,34 @@
       const green = state.savedGreens.find(g => g.id === document.getElementById('roast-green-select').value);
       document.getElementById('rl-newname').value = green ? green.name.slice(0, 74) : '';
       document.getElementById('rl-preset-wrap').classList.remove('hidden');
+      document.getElementById('rl-preset-match').classList.add('hidden');
       renderRoastLogPreset();
       document.getElementById('rl-roasted').value = '';
       document.getElementById('roast-log-modal').classList.remove('hidden');
       refreshIcons(document.getElementById('roast-log-modal'));
+    }
+    // How far the fan and heat read from the graph are from a profile, minute by minute
+    function levelGap(lv, preset) {
+      const m = presetMinutes(preset);
+      let gap = 0;
+      for (let i = 0; i < lv.heat.length; i++) gap += Math.abs((m.heat[i] ?? 0) - lv.heat[i]) + Math.abs((m.fan[i] ?? 0) - lv.fan[i]);
+      return gap;
+    }
+    // Without a profile file, pick the profile whose levels match what the graph shows
+    function matchRoastLogPreset(g) {
+      const note = document.getElementById('rl-preset-match');
+      note.classList.add('hidden');
+      if (roastLog.csv || !g || !g.heat || !g.heat.length) return;
+      const sel = document.getElementById('rl-preset');
+      const lv = { fan: g.fan, heat: g.heat };
+      const scored = getAllSR900Presets().filter(p => !p.archived || p.id === sel.value).map(p => ({ p, gap: levelGap(lv, p) })).sort((a, b) => a.gap - b.gap || (b.p.isCustom ? 1 : 0) - (a.p.isCustom ? 1 : 0));
+      const best = scored[0];
+      const current = scored.find(x => x.p.id === sel.value);
+      if (!best || best.gap > 3 || (current && current.gap <= best.gap)) return;
+      sel.value = best.p.id;
+      renderRoastLogPreset();
+      note.textContent = `Picked ${best.p.name}: its fan and heat ${best.gap ? 'nearly match' : 'match'} the graph minute by minute. Change it if that's not the one you ran.`;
+      note.classList.remove('hidden');
     }
     function renderRoastLogPreset() {
       document.getElementById('rl-newname-wrap').classList.toggle('hidden', document.getElementById('rl-preset').value !== '__new');
@@ -7676,6 +7711,7 @@
         else if (!g.fc) { err.textContent = "Couldn't find the First Crack dot, so type first crack in below."; err.classList.remove('hidden'); }
         document.getElementById('rl-details').classList.remove('hidden');
         document.getElementById('rl-apply').disabled = false;
+        matchRoastLogPreset(g);
         renderRoastLog();
       } catch (e) {
         status.classList.add('hidden');
@@ -8613,7 +8649,9 @@
       const preset = presets.find(p => p.id === roastPresetKey(batch, presets));
       if (!preset) return { error: `The profile this roast used (${batch.presetName || 'unknown'}) isn't in BrewLab any more, so there's nothing to adjust.` };
       const planned = presetMinutes(preset);
-      const ar = batch.asRoasted && Array.isArray(batch.asRoasted.fan) && batch.asRoasted.fan.length ? batch.asRoasted : null;
+      let ar = batch.asRoasted && Array.isArray(batch.asRoasted.fan) && batch.asRoasted.fan.length ? batch.asRoasted : null;
+      // Ran as written and only ended before the program did: that's the profile, not a hand change
+      if (ar && ar.fan.length <= planned.fan.length && ar.fan.every((v, i) => Number(v) === Number(planned.fan[i]) && Number(ar.heat[i]) === Number(planned.heat[i]))) ar = null;
       const base = ar ? { fan: ar.fan.map(Number), heat: ar.heat.map(Number), coolFan: ar.coolFan || planned.coolFan } : planned;
       const grid = { fan: base.fan.slice(), heat: base.heat.slice(), coolFan: base.coolFan };
       const changed = new Set();
