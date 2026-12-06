@@ -4432,8 +4432,11 @@
       const archivedNow = archiveOlderVersions();
       renderRoasterData();
       if (archivedNow.length) setTimeout(() => showToast(`This roast came out closer to target, so the older version${archivedNow.length === 1 ? '' : 's'} (${archivedNow.map(x => escapeHTML(x.name)).join(', ')}) ${archivedNow.length === 1 ? 'is' : 'are'} archived. Find ${archivedNow.length === 1 ? 'it' : 'them'} under "Show archived" at the end of the profile row.`, { label: 'Undo', run: () => { archivedNow.forEach(x => { x.archived = false; x.archiveDismissed = true; delete x.archivedBy; }); persistData(); renderSR900Presets(); } }, 12000), 10500);
-      const coachAction = { label: 'See v2', run: () => document.getElementById('coach-card').scrollIntoView({ behavior: 'smooth', block: 'start' }) };
-      showToast(`Saved <strong>${escapeHTML(entry.title)}</strong>${entry.roastScale ? ` (${escapeHTML(roastScaleName(entry.roastScale))})` : ''}. The Profile Coach now has a v2 suggestion for it.`, coachAction, 10000);
+      // The next version's number, from the profile this roast used ("… v2" roasted → v3)
+      const usedPreset = getAllSR900Presets().find(x => x.id === entry.presetId);
+      const nextV = (bumpVersionName(usedPreset ? usedPreset.name : 'Profile').match(/v(\d+)$/) || [, '2'])[1];
+      const coachAction = { label: `See v${nextV}`, run: () => document.getElementById('coach-card').scrollIntoView({ behavior: 'smooth', block: 'start' }) };
+      showToast(`Saved <strong>${escapeHTML(entry.title)}</strong>${entry.roastScale ? ` (${escapeHTML(roastScaleName(entry.roastScale))})` : ''}. The Profile Coach now has a v${nextV} suggestion for it.`, coachAction, 10000);
       if (green) {
         const st = greenStock(green);
         if (st.left <= 0) showToast(`That was the last of your <strong>${escapeHTML(green.name)}</strong> green coffee.`);
@@ -8954,7 +8957,7 @@
         dropG: r.outG || +((r.charge || 120) * (1 - r.target.loss / 100)).toFixed(1),
         fcSec,
         dropSec: Math.max(dropSec, fcSec + 30),
-        desc: `Coach v2 of ${r.preset.name}, aiming for ${r.target.name}.`,
+        desc: `Coach's next version of ${r.preset.name}, aiming for ${r.target.name}.`,
         techNotes: [`Aim for ${r.target.name}: drop at about ${fmtRoastTemp(r.targetT)}${r.dropPlan ? ` (around ${formatShortTime(Math.round(r.dropPlan / 5) * 5)})` : ''}.`, ...r.reasons].join(' ').slice(0, 600),
         steps,
         roasterApp: { stepSec: 60 }
