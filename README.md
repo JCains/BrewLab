@@ -5,14 +5,16 @@ A free, open-source pour-over brew calculator and timer, fluid bed roaster (SR90
 **[Open BrewLab →](https://jcains.github.io/BrewLab/)** (works on iPhone, Android and computers; nothing to install)
 
 <p align="center">
-  <img src="docs/screenshots/timer.jpg" width="200" alt="Live brew timer counting down a pour, with the scale reading to aim for" />
-  <img src="docs/screenshots/bean.jpg" width="200" alt="Bean page: grams left, rest day, go-to brew and taste notes" />
-  <img src="docs/screenshots/dialin.jpg" width="200" alt="Dial-in chart of rating against grind setting" />
+  <img src="docs/screenshots/timer.jpg" width="190" alt="Live brew timer counting down a pour, with the scale reading to aim for" />
+  <img src="docs/screenshots/recipes.jpg" width="190" alt="Recipe tab: filter by origin and roast level, then pick a recipe card" />
+  <img src="docs/screenshots/bag.jpg" width="190" alt="Adding a bag of beans: BrewLab reads the pasted bag description and fills in the details" />
+  <img src="docs/screenshots/bean.jpg" width="190" alt="Bean page: grams left, rest day, go-to brew and taste notes" />
 </p>
 <p align="center">
-  <img src="docs/screenshots/compare.jpg" width="200" alt="Two brews compared side by side, with what changed highlighted" />
-  <img src="docs/screenshots/recipes.jpg" width="200" alt="Recipe picker filtered by origin and roast level" />
-  <img src="docs/screenshots/roaster.jpg" width="200" alt="Fluid bed roaster (SR900, SR800) roast profiles with cup ratings" />
+  <img src="docs/screenshots/dialin.jpg" width="190" alt="Dial-in chart of rating against grind setting" />
+  <img src="docs/screenshots/compare.jpg" width="190" alt="Two brews compared side by side, with what changed highlighted" />
+  <img src="docs/screenshots/start.jpg" width="190" alt="Starting roast profile generated from a green coffee's details, with the reasons" />
+  <img src="docs/screenshots/roaster.jpg" width="190" alt="Roast profile with when to start cooling, target DTR and Auto Stop advice" />
 </p>
 
 BrewLab is a single web page with no server, no account and no tracking. Everything you save stays in your own
