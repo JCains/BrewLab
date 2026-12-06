@@ -4078,10 +4078,21 @@
     }
     // A starting brew made for one coffee sets Bean used to that coffee, so the brew is logged and rated against it
     function linkBeanForRecipe(recipe) {
-      if (!recipe || !(recipe.fromGreenId || recipe.fromBagId)) return;
+      if (!recipe) return;
+      const src = recipe.fromBrewId && state.savedBrews.find(x => x.id === recipe.fromBrewId);
+      if (!(recipe.fromGreenId || recipe.fromBagId || src)) return;
       const linked = state.linkedRoastId && state.savedRoasts.find(r => r.id === state.linkedRoastId);
       let batch = null, name = '';
-      if (recipe.fromBagId) {
+      if (src) {
+        // A recipe saved from a brew: the bean that brew used, found by its link or by name
+        const key = String(src.beanName || '').trim().toLowerCase();
+        batch = state.savedRoasts.find(r => r.id === src.roastId && !r.finished)
+          || (key && state.savedRoasts.filter(r => !r.finished && String(r.title || '').trim().toLowerCase() === key).sort((x, y) => new Date(y.roastedAt) - new Date(x.roastedAt))[0]) || null;
+        if (!batch && !key) return;
+        if (batch && linked && linked.id === batch.id) return;
+        if (!batch && !linked && document.getElementById('brew-bean-name')?.value.trim().toLowerCase() === key) return;
+        name = src.beanName;
+      } else if (recipe.fromBagId) {
         if (linked && linked.id === recipe.fromBagId) return;
         batch = state.savedRoasts.find(r => r.id === recipe.fromBagId) || null;
         if (!batch) return;
