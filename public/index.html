@@ -2075,6 +2075,32 @@
         ]
       },
       {
+        id: 'flatbed-pulse',
+        name: 'Flat-Bottom Pulse Pour',
+        brewer: 'Kalita Wave / April',
+        regions: ['central', 'colombia', 'ethiopia'],
+        roasts: ['light', 'medium'],
+        tagline: 'Bloom, then five small pulses that keep the bed half-full for an even, sweet extraction.',
+        defaultRatio: 16.0,
+        bloomMultiplier: 2.5,
+        bloomSeconds: 40,
+        bloomCue: 'Gentle swirl, then wait',
+        totalSeconds: 200, // 3:20
+        tempC: 95,
+        tempF: 203,
+        grind: '88–94 clicks (1R + 28–34)',
+        agitation: 'Low-medium (small pulses, no stirring)',
+        notes: 'The pulse pattern many cafés use on flat-bottom drippers, not one person\'s recipe: a bloom, then small pours that keep the water about halfway up the brewer so the flat bed extracts evenly. Pour in small circles and keep off the filter\'s folds. For light roasts, if it tastes sour or thin, grind finer or try 1:17; if it drains past about 3:30 or tastes dry, grind coarser.',
+        steps: [
+          { timeSec: 0, label: 'Bloom', fraction: 0.16, action: 'Pour 2.5× the dose in small circles, gentle swirl, wait 40s.' },
+          { timeSec: 40, label: 'Pulse 1', fraction: 0.17, action: 'Small circles in the middle until the bed is about half full.' },
+          { timeSec: 65, label: 'Pulse 2', fraction: 0.17, action: 'Same again as the level drops; keep it about halfway.' },
+          { timeSec: 90, label: 'Pulse 3', fraction: 0.17, action: 'Small circles, stay off the filter folds.' },
+          { timeSec: 115, label: 'Pulse 4', fraction: 0.17, action: 'Keep the water level steady.' },
+          { timeSec: 140, label: 'Pulse 5', fraction: 0.16, action: 'Last pulse, then let it drain flat by about 3:30.' }
+        ]
+      },
+      {
         id: 'osmotic-dark',
         name: 'Osmotic Flow (Dark / Sumatra / Classic)',
         brewer: 'V60 / Kono',
