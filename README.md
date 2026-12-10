@@ -40,7 +40,7 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 - **Iced coffee mode:** flash-brew any recipe. BrewLab puts 30–50% of the water in the server as ice, shrinks the
   pours to match and tells you how much finer to grind.
 - **Live brew timer:** chimes, vibration and full-screen alerts at each pour. Every pour is paced at your pour speed
-  (7 g/s by default, changeable in **Settings → Preferences → Pour speed**). While you pour it counts down and
+  (7 g/s by default in **Settings → Preferences → Default pour speed**; each recipe can set its own on the Dose tab or in the recipe editor, and some built-in recipes come with one, like 3 g/s for the osmotic flow recipe). While you pour it counts down and
   shows what the scale should read, and buzzes when the pour's time is up. If a pour needs more time than the
   recipe allows, the later pours move back. The bloom countdown starts once the bloom pour is done, so an 11 s
   pour with a 40 s bloom puts the next pour at 0:51 (set a slower bloom pour in **Settings → Bloom pour time**).
