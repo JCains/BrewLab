@@ -55,7 +55,8 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
 
 - **Taste and flavour tags:** mark each brew sour, balanced or bitter, thin or heavy, and tag flavours.
 - **Next-time tips:** after each brew BrewLab suggests one change (grind finer or coarser on your grinder, a
-  ratio change, or water temperature) and can apply it for you. It weighs the taste and the drawdown time together:
+  ratio change, water temperature, or a slower pour speed for that recipe when a cup is bitter but fast, astringent or
+  muddy) and can apply it for you. It weighs the taste and the drawdown time together:
   when they agree the advice is firmer, and when they disagree it suggests a fix other than the grind.
 - **Each bean remembers its best recipe:** pick a bean and its highest-rated brew loads, with its tip applied.
 - **Bean page:** stock left, ready-to-brew date, go-to recipe, taste and tag tallies, cost per cup and a

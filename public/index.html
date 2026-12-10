@@ -2953,8 +2953,10 @@
       if (!(prefs.pourRate > 0)) return 0;
       return recipePourRate(p) || prefs.pourRate;
     }
-    function setRecipePourRate(v) {
-      const p = getActiveProfile();
+    function setRecipePourRate(v) { setPourRateFor(getActiveProfile().id, v); }
+    function setPourRateFor(profileId, v) {
+      const p = getAllProfiles().find(x => x.id === profileId);
+      if (!p) return;
       const n = Number(v) || 0;
       if (p.isCustom) {
         const r = state.customRecipes.find(x => x.id === p.id);
@@ -4725,6 +4727,12 @@
       const current = grindNumber(b);
       const nudge = grindNudge(grinder);
       const ratio = Number(b.ratio) || null;
+      // Pour speed this brew used, and a slower one to try (from the speeds on offer)
+      const brewProfile = getAllProfiles().find(p => p.id === b.profileId);
+      const rateNow = Number(b.pourRate) || (brewProfile ? pourRateFor(brewProfile) : prefs.pourRate) || 0;
+      const slower = steps => { const lower = POUR_RATES.filter(r => r < rateNow); return rateNow > 0 && lower.length ? lower[Math.max(0, lower.length - steps)] : null; };
+      const tags = Array.isArray(b.tags) ? b.tags : [];
+      const rough = tags.includes('astringent') || tags.includes('muddy');
       const moveGrind = dir => {
         if (current === null) return { text: dir < 0 ? 'Grind a little finer' : 'Grind a little coarser', grind: null };
         const next = Math.min(grinder.coarse * 1.5, Math.max(0, current + dir * nudge));
@@ -4742,9 +4750,17 @@
         return { kind: 'adjust', text: `${m.text}.${body === 'thin' ? ' It tasted thin too, so if it\'s still sour after that, try 1–2°C hotter water.' : ''}`, why: `Sour usually means under-extracted.${fast ? ` The fast drawdown agrees: it finished ${timeOffLabel(off)} (${clock}).` : ''}`, grind: m.grind, ratio: null };
       }
       if (taste === 'bitter') {
-        if (fast) return { kind: 'adjust', text: 'Keep the grind, use water 1–2°C cooler, and pour more gently.', why: `Bitter, but it finished ${timeOffLabel(off)} (${clock}). Grinding coarser would make it run even faster, so lower the heat and agitation instead.`, grind: null, ratio: null };
+        if (fast) {
+          const r = slower(2);
+          if (r) return { kind: 'adjust', text: `Keep the grind and pour slower: ${rateNow} → ${r} g/s. If it's still harsh, use water 1–2°C cooler.`, why: `Bitter, but it finished ${timeOffLabel(off)} (${clock}). Grinding coarser would make it run even faster. Slower pours stir the bed less, so they calm the harshness without speeding it up.`, grind: null, ratio: null, pourRate: r };
+          return { kind: 'adjust', text: 'Keep the grind, use water 1–2°C cooler, and pour more gently.', why: `Bitter, but it finished ${timeOffLabel(off)} (${clock}). Grinding coarser would make it run even faster, so lower the heat and agitation instead.`, grind: null, ratio: null };
+        }
         const m = moveGrind(1);
-        return { kind: 'adjust', text: `${m.text}.${body === 'heavy' ? ' If it\'s still harsh, try 1–2°C cooler water.' : ''}`, why: `Bitter or harsh usually means over-extracted.${slow ? ` The slow drawdown agrees: it finished ${timeOffLabel(off)} (${clock}).` : ''}`, grind: m.grind, ratio: null };
+        return { kind: 'adjust', text: `${m.text}.${rough && slower(1) ? ` It was ${tags.includes('astringent') ? 'astringent' : 'muddy'} too, so if it's still harsh, pour slower (${rateNow} → ${slower(1)} g/s).` : body === 'heavy' ? ' If it\'s still harsh, try 1–2°C cooler water.' : ''}`, why: `Bitter or harsh usually means over-extracted.${slow ? ` The slow drawdown agrees: it finished ${timeOffLabel(off)} (${clock}).` : ''}`, grind: m.grind, ratio: null };
+      }
+      if (rough && slower(1)) {
+        const r = slower(1);
+        return { kind: 'adjust', text: `Pour slower: ${rateNow} → ${r} g/s, and keep everything else the same.`, why: `It tasted ${tags.filter(t => t === 'astringent' || t === 'muddy').join(' and ')}. That usually comes from stirring up fines with fast, heavy pours, so a gentler pour is the first thing to try.`, grind: null, ratio: null, pourRate: r };
       }
       if (body === 'thin' && ratio) {
         const r = Math.max(12, Math.round((ratio - 0.5) * 10) / 10);
@@ -4768,7 +4784,7 @@
       const tip = suggestNextBrew(b);
       if (!tip) return '';
       const icon = tip.kind === 'keep' ? 'shield-check' : 'sliders-horizontal';
-      const canApply = withButton && (tip.grind || tip.ratio);
+      const canApply = withButton && (tip.grind || tip.ratio || tip.pourRate);
       return `<div class="flex items-start gap-2"><i data-lucide="${icon}" class="w-4 h-4 mt-0.5 shrink-0 text-emerald-600 dark:text-emerald-400"></i><div class="min-w-0"><p class="font-semibold">Next time: ${escapeHTML(tip.text)}</p><p class="text-[11px] opacity-80">${escapeHTML(tip.why)}</p></div></div>`
         + (canApply ? `<button onclick="applyNextTip('${escapeHTML(b.id)}')" class="inline-flex items-center gap-1.5 px-3 min-h-[36px] rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold"><i data-lucide="repeat" class="w-3.5 h-3.5"></i> Set up my next brew this way</button>` : '');
     }
@@ -4779,6 +4795,7 @@
       const tip = b && suggestNextBrew(b);
       if (!tip) return;
       if (tip.grind) document.getElementById('brew-k6-clicks').value = tip.grind;
+      if (tip.pourRate && getAllProfiles().some(p => p.id === b.profileId)) setPourRateFor(b.profileId, tip.pourRate);
       if (tip.ratio) {
         const profile = getActiveProfile();
         state.customRatio = tip.ratio === profile.defaultRatio ? null : tip.ratio;
