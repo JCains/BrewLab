@@ -3,6 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <script>
+    // iPhone/iPad Safari zooms in when you tap a box with small text. maximum-scale stops that
+    // tap zoom there, while pinch-to-zoom still works (iOS ignores it for pinching).
+    // Only applied on iOS, where pinch zoom isn't affected.
+    if (/iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      document.querySelector('meta[name="viewport"]').setAttribute('content', 'width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover');
+    }
+  </script>
   <title>BrewLab — Pour-Over & Fluid Bed Roaster Companion</title>
   <!-- Apple iOS Web App / Home Screen App Meta Tags -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
