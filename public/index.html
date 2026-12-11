@@ -1589,7 +1589,7 @@
       <div class="space-y-2 text-xs">
         <div class="flex items-center justify-between">
           <span class="font-mono uppercase text-[11px] text-espresso-700/80 dark:text-parchment-300/80">Pours after bloom</span>
-          <button type="button" onclick="addRecipePourRow()" class="inline-flex items-center gap-1 px-3 min-h-[40px] rounded-xl text-xs font-semibold bg-crema-500/15 text-crema-600 dark:text-crema-400 border border-crema-500/30 hover:bg-crema-500/25">
+          <button type="button" onclick="addPourKeepingBalance()" class="inline-flex items-center gap-1 px-3 min-h-[40px] rounded-xl text-xs font-semibold bg-crema-500/15 text-crema-600 dark:text-crema-400 border border-crema-500/30 hover:bg-crema-500/25">
             <i data-lucide="plus" class="w-3 h-3"></i> Add pour
           </button>
         </div>
@@ -1597,7 +1597,8 @@
           <span>At</span><span>Instruction</span><span class="text-center">Share %</span><span></span>
         </div>
         <div id="rc-pours" class="space-y-1.5"></div>
-        <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">The bloom water comes first; the rest of the water is split between these pours by their share.</p>
+        <p id="rc-share-total" class="text-[11px] font-mono text-espresso-700/80 dark:text-parchment-300/80"></p>
+        <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">The bloom water comes first; the rest of the water is split between these pours by their share. Change a share and the pours after it adjust so they still add up to 100%. Change a time and the pours after it, and the total time, move by the same amount.</p>
       </div>
 
       <div>
@@ -7273,13 +7274,100 @@
       const row = document.createElement('div');
       row.className = 'rc-pour grid grid-cols-[4.25rem_1fr_3.5rem_2.5rem] gap-1.5 items-center';
       row.innerHTML = `
-        <input type="text" inputmode="numeric" aria-label="Pour ${n} time" value="${escapeHTML(values.time ?? '')}" placeholder="m:ss" class="rc-t w-full px-2 py-1.5 rounded-lg font-mono text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 text-center" />
+        <input type="text" inputmode="numeric" aria-label="Pour ${n} time" value="${escapeHTML(values.time ?? '')}" data-prev="${escapeHTML(values.time ?? '')}" onchange="pourTimeChanged(this)" placeholder="m:ss" class="rc-t w-full px-2 py-1.5 rounded-lg font-mono text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 text-center" />
         <input type="text" aria-label="Pour ${n} instruction" maxlength="120" value="${escapeHTML(values.action ?? '')}" placeholder="e.g. Slow spiral pour" class="rc-a w-full px-2 py-1.5 rounded-lg font-mono text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500" />
-        <input type="number" inputmode="numeric" aria-label="Pour ${n} share of water in percent" min="1" max="100" value="${escapeHTML(values.share ?? 33)}" class="rc-s w-full px-2 py-1.5 rounded-lg font-mono text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 text-center" />
-        <button type="button" onclick="this.parentElement.remove()" aria-label="Remove pour ${n}" class="w-10 h-10 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
+        <input type="number" inputmode="numeric" aria-label="Pour ${n} share of water in percent" min="1" max="100" value="${escapeHTML(values.share ?? 33)}" oninput="updateShareTotal()" onchange="pourShareChanged(this)" class="rc-s w-full px-2 py-1.5 rounded-lg font-mono text-xs bg-parchment-50 dark:bg-espresso-850 border border-parchment-200 dark:border-espresso-700 focus:outline-none focus:border-crema-500 text-center" />
+        <button type="button" onclick="removePourKeepingBalance(this.parentElement)" aria-label="Remove pour ${n}" class="w-10 h-10 flex items-center justify-center rounded-lg text-red-500 hover:bg-red-500/10"><i data-lucide="x" class="w-4 h-4"></i></button>
       `;
       container.appendChild(row);
       refreshIcons(row);
+      updateShareTotal();
+    }
+
+    // ---- Recipe editor: keep pour shares at 100% and pour times in step ----
+    const pourRows = () => [...document.querySelectorAll('#rc-pours .rc-pour')];
+    const shareOf = r => Math.max(0, parseFloat(r.querySelector('.rc-s').value) || 0);
+    function updateShareTotal() {
+      const el = document.getElementById('rc-share-total');
+      if (!el) return;
+      const rows = pourRows();
+      if (!rows.length) { el.textContent = ''; return; }
+      const total = Math.round(rows.reduce((a, r) => a + shareOf(r), 0));
+      el.textContent = `Shares add up to ${total}%` + (total === 100 ? '' : ' (scaled to 100% when you save)');
+    }
+    // Spread `target` % over the rows in proportion to what they have now, each at least 1%
+    function spreadShares(rows, target) {
+      if (!rows.length) return;
+      const now = rows.map(shareOf);
+      const sum = now.reduce((a, b) => a + b, 0);
+      let left = target;
+      rows.forEach((r, i) => {
+        const restMin = rows.length - 1 - i;
+        let v = i === rows.length - 1 ? left : Math.round(sum > 0 ? now[i] / sum * target : target / rows.length);
+        v = Math.max(1, Math.min(v, left - restMin));
+        r.querySelector('.rc-s').value = v;
+        left -= v;
+      });
+    }
+    function pourShareChanged(input) {
+      const rows = pourRows();
+      const i = rows.indexOf(input.closest('.rc-pour'));
+      let v = Math.round(parseFloat(input.value) || 1);
+      if (rows.length < 2 || i < 0) { input.value = Math.max(1, Math.min(100, v)); updateShareTotal(); return; }
+      // The pours after this one take up the change; for the last pour, the ones before it do
+      const group = i < rows.length - 1 ? rows.slice(i + 1) : rows.slice(0, i);
+      const fixed = rows.reduce((a, r, j) => a + (j === i || group.includes(r) ? 0 : shareOf(r)), 0);
+      const room = 100 - fixed - group.length;
+      if (room < 1) { updateShareTotal(); return; }
+      v = Math.max(1, Math.min(v, room));
+      input.value = v;
+      spreadShares(group, 100 - fixed - v);
+      updateShareTotal();
+    }
+    function pourTimeChanged(input) {
+      const rows = pourRows();
+      const i = rows.indexOf(input.closest('.rc-pour'));
+      const prev = parseTimeInput(input.dataset.prev || '');
+      const now = parseTimeInput(input.value);
+      if (now === null) return;
+      input.value = formatShortTime(now);
+      input.dataset.prev = input.value;
+      if (prev === null || now === prev || i < 0) return;
+      const delta = now - prev;
+      let last = now;
+      rows.slice(i + 1).forEach(r => {
+        const t = r.querySelector('.rc-t');
+        const old = parseTimeInput(t.value);
+        if (old === null) return;
+        const next = Math.max(last + 5, old + delta);
+        t.value = formatShortTime(next);
+        t.dataset.prev = t.value;
+        last = next;
+      });
+      // Keep the drawdown after the last pour as long as it was
+      const totalEl = document.getElementById('rc-total');
+      const total = parseTimeInput(totalEl.value);
+      if (total !== null) totalEl.value = formatShortTime(Math.max(last + 20, total + delta));
+    }
+    function addPourKeepingBalance() {
+      const rows = pourRows();
+      if (rows.length >= 8) return;
+      const times = rows.map(r => parseTimeInput(r.querySelector('.rc-t').value)).filter(x => x !== null);
+      const lastT = times.length ? times[times.length - 1] : (parseInt(document.getElementById('rc-bloom-sec').value, 10) || 45);
+      const gap = times.length >= 2 ? Math.max(10, times[times.length - 1] - times[times.length - 2]) : 30;
+      const share = Math.round(100 / (rows.length + 1));
+      spreadShares(rows, 100 - share);
+      addRecipePourRow({ time: formatShortTime(lastT + gap), action: '', share });
+      const totalEl = document.getElementById('rc-total');
+      const total = parseTimeInput(totalEl.value);
+      if (total !== null && times.length) totalEl.value = formatShortTime(total + gap);
+      updateShareTotal();
+    }
+    function removePourKeepingBalance(row) {
+      row.remove();
+      const rows = pourRows();
+      spreadShares(rows, 100);
+      updateShareTotal();
     }
 
     let recipeFromBrewId = '';
