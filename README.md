@@ -95,6 +95,7 @@ is at https://jcains.github.io/BrewLab/. If BrewLab helps your coffee, you can
   and the roaster screen into Green, Profile, Roast, Coach and Results. BrewLab remembers the last tab you used.
 - **Profile versions:** copy any profile as "v2", change one thing, and compare.
 - **Roast-to-cup results:** average cup rating for each profile and batch, so you know what to roast again.
+- **Printable chart:** Settings or the roaster's Profile step opens a two-page sheet to print or save as a PDF: roast levels with the temperature to start cooling at for your probe, weight loss, weight out and nearest Auto Stop; when to start cooling for each first-crack time; your current profile; your recent roasts with blank rows; and every pour-over recipe worked out for your dose and grinder.
 - **Profile versions:** your own profiles come first, newest on the left. When a newer version's roast lands
   closer to its target than the older version's did, the older versions are archived (Undo, or Restore from
   "Show archived" at the end of the row). Profiles marked as yours for a coffee are never archived.
