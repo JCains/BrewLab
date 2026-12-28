@@ -2444,6 +2444,7 @@
       state.savedRoasts = read(STORAGE_KEYS.savedRoasts, []);
       state.savedBrews = read(STORAGE_KEYS.savedBrews, []);
       state.savedGreens = read(STORAGE_KEYS.savedGreens, []);
+      fixStaleCues();
       updateJournalBadge();
     }
 
@@ -2475,6 +2476,14 @@
       state[key] = state[key].filter(x => x.id !== id);
     }
 
+    // Profiles edited before cues followed the settings: bring "Fan x · Heat y" cues back in line
+    function fixStaleCues() {
+      let changed = false;
+      state.customPresets.forEach(p => (p.steps || []).forEach(st => {
+        if (Number(st.power) > 0 && /^Fan \d · Heat \d$/.test(st.cue || '') && st.cue !== `Fan ${st.fan} · Heat ${st.power}`) { st.cue = `Fan ${st.fan} · Heat ${st.power}`; changed = true; }
+      }));
+      return changed;
+    }
     function getAllSR900Presets() {
       return [...SR900_PRESETS, ...state.customPresets];
     }
@@ -6976,13 +6985,16 @@
         if (steps.length && sec <= steps[steps.length - 1].sec) { showError('Stage start times must increase from top to bottom.'); return; }
         if (sec >= coolSec) { showError(`Stage ${i + 1} starts after your Drop / Cool time.`); return; }
         const phase = row.querySelector('.cp-ph').value.trim().slice(0, 30) || `Stage ${i + 1}`;
+        const fanV = clampLevel(row.querySelector('.cp-f').value, 7), powV = clampLevel(row.querySelector('.cp-p').value, 7);
+        // A cue that only restates the settings ("Fan 7 · Heat 6") follows the new settings
+        const oldCue = row.dataset.cue || '';
         steps.push({
           sec,
           time: formatShortTime(sec),
           phase,
-          fan: clampLevel(row.querySelector('.cp-f').value, 7),
-          power: clampLevel(row.querySelector('.cp-p').value, 7),
-          cue: row.dataset.cue || defaultCue[phase] || 'Hold settings'
+          fan: fanV,
+          power: powV,
+          cue: /^Fan \d · Heat \d$/.test(oldCue) ? `Fan ${fanV} · Heat ${powV}` : (oldCue || defaultCue[phase] || 'Hold settings')
         });
       }
       const oldCool = Number(val('cp-cool')) > dropSec;
