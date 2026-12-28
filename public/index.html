@@ -8424,35 +8424,75 @@
     }
     const START_DTR = { 'city-minus': 13, city: 14, 'city-plus': 16, 'full-city': 18, 'full-city-plus': 19, french: 20 };
     // Rules of thumb for a fluid bed roaster, from the bean's details
-    function generateStarter(g, target, charge) {
+    // Your best roast at about this batch size: its heat and fan already suit your roaster, power and setup.
+    // Rated cups count most; a first crack in a healthy window and landing on its profile's target help.
+    function bestOwnRoastBase(charge) {
+      const presets = getAllSR900Presets();
+      const air = currentAirF();
+      const coldNow = air != null && air < AIR_COLD_F;
+      const cands = [];
+      state.savedRoasts.forEach(r => {
+        if (isBag(r) || !(Number(r.fcSec) > 0) || Math.abs((Number(r.greenG) || 0) - charge) > 25) return;
+        const preset = presets.find(p => p.id === roastPresetKey(r, presets));
+        if (!preset || !preset.steps || !preset.steps.length) return;
+        const ratings = state.savedBrews.filter(b => b.roastId === r.id && Number(b.rating) > 0).map(b => Number(b.rating));
+        const avg = ratings.length ? ratings.reduce((x, y) => x + y, 0) / ratings.length : null;
+        if (avg != null && avg <= 2) return;
+        const fc = Number(r.fcSec);
+        if (fc < 390 || fc > 660) return;
+        let score = avg != null ? avg : 3;
+        if (fc >= 450 && fc <= 570) score += 1;
+        const miss = batchMiss(r, preset);
+        if (miss != null && miss < 100) score += 1;
+        const coldRoast = preset.weather === 'cold' || (r.airTempF != null && r.airTempF !== '' && Number(r.airTempF) < AIR_COLD_F);
+        if (air != null) score += coldRoast === coldNow ? 0.5 : -0.5;
+        cands.push({ r, preset, avg, score, t: new Date(r.roastedAt).getTime() });
+      });
+      cands.sort((a, b) => b.score - a.score || b.t - a.t);
+      return cands[0] || null;
+    }
+    function generateStarter(g, target, charge, base) {
       // Heat holds through first crack (expected 8–10 min) and only eases after it: an earlier cut can stall the roast short of the crack
-      const heat = [2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 6, 6], fan = [9, 9, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6];
+      let heat = [2, 3, 4, 5, 6, 7, 7, 7, 7, 7, 6, 6], fan = [9, 9, 9, 8, 8, 7, 7, 6, 6, 6, 6, 6];
       const reasons = [];
+      let baseGreen = null;
+      if (base) {
+        const m = presetMinutes(base.preset);
+        heat = m.heat.slice(); fan = m.fan.slice();
+        baseGreen = state.savedGreens.find(x => x.id === base.r.greenId) || null;
+      }
       const bump = (from, to, d) => { for (let m = from; m <= to && m < heat.length; m++) heat[m] = Math.min(9, Math.max(1, heat[m] + d)); };
-      const kind = processKind(g.process);
-      const alt = g.altMin ? (g.altMin + (g.altMax || g.altMin)) / 2 : null;
-      reasons.push('Starts from a gentle ramp: heat climbing from 2 to 7 by minute 5, fan high early to keep the beans moving while they are heavy and wet, then easing off. The heat holds through first crack and only eases after it, because cutting heat just before the crack tends to stall the roast.');
+      const altOf = x => x && x.altMin ? (x.altMin + (x.altMax || x.altMin)) / 2 : null;
+      const band = a => a == null ? 'mid' : a >= 1800 ? 'high' : a < 1200 ? 'low' : 'mid';
+      // With your own roast as the base, only adjust for what differs between this coffee and that one
+      const sameBand = base && band(altOf(g)) === band(altOf(baseGreen));
+      const sameKind = base && processKind(g.process) === processKind(baseGreen && baseGreen.process);
+      const kind = sameKind ? '' : processKind(g.process);
+      const alt = sameBand ? null : altOf(g);
+      if (base) reasons.push(`Starts from ${base.preset.name}, your best roast at about this batch size: ${base.r.title || 'a batch'} (${Math.round(Number(base.r.greenG))} g) reached first crack at ${formatShortTime(Number(base.r.fcSec))}${base.avg != null ? ` and its cups average ${base.avg.toFixed(1)}★` : ''}. Its heat and fan already suit your roaster, power and setup, so this coffee only gets adjusted for how it differs from that one.`);
+      else reasons.push('Starts from a gentle ramp: heat climbing from 2 to 7 by minute 5, fan high early to keep the beans moving while they are heavy and wet, then easing off. The heat holds through first crack and only eases after it, because cutting heat just before the crack tends to stall the roast.');
       if (alt && alt >= 1800) { bump(2, 5, 1); reasons.push(`Grown high (about ${Math.round(alt)} m), so the beans are dense: heat up 1 in minutes 2–5 to get through drying and browning.`); }
       else if (alt && alt < 1200) { bump(3, 6, -1); reasons.push(`Grown low (about ${Math.round(alt)} m), so the beans are softer and take heat fast: heat down 1 in minutes 3–6.`); }
       if (kind === 'washed') { bump(6, 7, 1); reasons.push('Washed coffees are dense and clean, with less fruit sugar on the bean: they take heat well, so heat up 1 in minutes 6–7 to carry momentum into first crack and bring out sweetness and clarity.'); }
-      if (g.blend) reasons.push(`Blend: beans from different farms differ in size and density, so the heat climbs steadily and holds rather than pushing late${kind ? '' : ', and with a mixed or unknown process there are no process tweaks'}. Smaller beans in the mix crack first; keep going until the crack is rolling.`);
-      else if (!kind) reasons.push("Process unknown, so this is a middle-of-the-road ramp. Add the process (washed or natural makes the biggest difference) for a better fit.");
+      if (g.blend) reasons.push(`Blend: beans from different farms differ in size and density, so the heat climbs steadily and holds rather than pushing late${kind || base ? '' : ', and with a mixed or unknown process there are no process tweaks'}. Smaller beans in the mix crack first; keep going until the crack is rolling.`);
+      else if (!kind && !base) reasons.push("Process unknown, so this is a middle-of-the-road ramp. Add the process (washed or natural makes the biggest difference) for a better fit.");
       if (kind === 'natural' || kind === 'honey' || kind === 'anaerobic') { bump(10, 11, -1); reasons.push(`${kind === 'natural' ? 'Naturals' : kind === 'honey' ? 'Honeys' : 'Anaerobic and experimental coffees'} carry more sugar and run hot once they crack: heat down 1 from minute 10, after first crack, for a gentler finish without stalling the crack.`); }
       if (kind === 'wet-hulled') { bump(2, 4, -1); reasons.push('Wet-hulled beans are lower in density and moister: gentler heat in minutes 2–4 so the outside does not race ahead.'); }
       if (kind === 'decaf') { bump(5, 7, -1); reasons.push('Decaf browns faster and looks darker than it is: heat down 1 in minutes 5–7, and go by temperature more than colour.'); }
       const c = Number(charge) || 120;
-      if (c < 150) { for (let m = 0; m < fan.length; m++) fan[m] = Math.max(4, fan[m] - 1); reasons.push(`A smaller charge (${c} g) needs less air: fan 1 lower throughout so the beans still heat up.`); }
-      const fcSec = 480;
+      if (c < 150 && !base) { for (let m = 0; m < fan.length; m++) fan[m] = Math.max(4, fan[m] - 1); reasons.push(`A smaller charge (${c} g) needs less air: fan 1 lower throughout so the beans still heat up.`); }
+      const fcSec = base ? Math.round(Number(base.r.fcSec) / 5) * 5 : 480;
       let dtr = START_DTR[target.id] || 16;
-      if (kind === 'natural' || kind === 'anaerobic') { dtr -= 1; reasons.push(`${kind === 'natural' ? 'Naturals' : 'Anaerobic coffees'} develop flavour quickly and can taste baked or boozy if stretched: about 1% less development than a washed coffee at the same level.`); }
+      const ownKind = processKind(g.process);
+      if (ownKind === 'natural' || ownKind === 'anaerobic') { dtr -= 1; reasons.push(`${ownKind === 'natural' ? 'Naturals' : 'Anaerobic coffees'} develop flavour quickly and can taste baked or boozy if stretched: about 1% less development than a washed coffee at the same level.`); }
       if (g.blend) { dtr += 1; reasons.push('Blend: about 1% more development than a single origin, so the denser beans in the mix catch up and the cup tastes even.'); }
       const dropSec = Math.round(fcSec / (1 - dtr / 100) / 5) * 5;
       // The program runs well past the planned drop: Auto Stop or your cool button ends the roast, not the program
-      const heating = Math.min(RA_SLOTS - 3, Math.max(12, Math.ceil((dropSec + 150) / 60)));
+      const heating = Math.min(RA_SLOTS - 3, Math.max(12, heat.length, Math.ceil((dropSec + 150) / 60)));
       while (heat.length < heating) { heat.push(heat[heat.length - 1]); fan.push(fan[fan.length - 1]); }
       heat.length = heating; fan.length = heating;
-      reasons.push(`Aiming for ${target.name}: first crack around 8:00–9:00, start cooling at about ${fmtRoastTemp(target.f)} (about ${dtr}% development, around ${formatShortTime(dropSec)} if the crack is on time). End it with Auto Stop or the cool button; the heater keeps going to ${heating}:00 so a slow roast isn't cut off short of the target.`);
-      return { fan, heat, coolFan: 9, fcSec, dropSec, reasons };
+      reasons.push(`Aiming for ${target.name}: first crack around ${base ? formatShortTime(fcSec) : '8:00–9:00'}, start cooling at about ${fmtRoastTemp(target.f)} (about ${dtr}% development, around ${formatShortTime(dropSec)} if the crack is on time). End it with Auto Stop or the cool button; the heater keeps going to ${heating}:00 so a slow roast isn't cut off short of the target.`);
+      return { fan, heat, coolFan: 9, fcSec, dropSec, reasons, base: base ? { presetId: base.preset.id, name: base.preset.name } : null };
     }
     // Best starting point: your profile for this coffee, your on-target profile for a similar one, or a generated starter
     function suggestStart(g, opts = {}) {
@@ -8490,15 +8530,16 @@
         }
       }
       const charge = opts.charge || Number(document.getElementById('green-weight-input')?.value) || 120;
-      const gen = generateStarter(g, target, charge);
+      const base = opts.generic ? null : bestOwnRoastBase(charge);
+      const gen = generateStarter(g, target, charge, base);
       return { source: 'generated', target, charge, ...gen };
     }
 
-    const startState = { greenId: '', target: null, fresh: false, result: null };
+    const startState = { greenId: '', target: null, fresh: false, generic: false, result: null };
     function openStartProfile(greenId) {
       const g = state.savedGreens.find(x => x.id === greenId);
       if (!g) return;
-      startState.greenId = greenId; startState.target = greenTarget(g); startState.fresh = false;
+      startState.greenId = greenId; startState.target = greenTarget(g); startState.fresh = false; startState.generic = false;
       const tSel = document.getElementById('sp-target');
       const inRange = greenRange(g), opt = x => `<option value="${x.id}">${escapeHTML(x.name)}</option>`;
       const others = ROAST_SCALE.slice(1, 7).filter(x => !inRange.includes(x));
@@ -8518,9 +8559,9 @@
       if (!g) return;
       startState.target = ROAST_SCALE.find(x => x.id === document.getElementById('sp-target').value) || greenTarget(g);
       const charge = Math.min(250, Math.max(50, Number(document.getElementById('sp-charge').value) || 120));
-      const r = suggestStart(g, { target: startState.target, fresh: startState.fresh, charge });
+      const r = suggestStart(g, { target: startState.target, fresh: startState.fresh, generic: startState.generic, charge });
       startState.result = r;
-      const src = { keeper: 'Your profile for this coffee', similar: 'From your roasts of a similar coffee', generated: 'Generated from the bean details' }[r.source];
+      const src = { keeper: 'Your profile for this coffee', similar: 'From your roasts of a similar coffee', generated: r.base ? 'Built from your best roast at this batch size' : 'Generated from the bean details' }[r.source];
       const range = g.roastMin || g.roastMax ? `Seller's range: ${[...new Set([g.roastMin, g.roastMax].filter(Boolean))].map(id => roastScaleName(id)).join(' to ')}. ` : '';
       const inRange = greenRange(g);
       const where = (x, i) => inRange.length === 1 ? 'recommended' : i === 0 ? 'lighter end' : i === inRange.length - 1 ? 'darker end' : 'middle';
@@ -8545,7 +8586,7 @@
         </div>
         ${missing.length && r.source === 'generated' ? `<p class="text-[11px] text-amber-700 dark:text-amber-400">Add the ${missing.join(', ')} to this green coffee for a better fit (Edit, or import the seller's description).</p>` : ''}
         <p class="text-[11px] text-espresso-700/80 dark:text-parchment-300/80">A starting point, not a tested recipe: watch and listen on the first roast, then log it and the coach fine-tunes from there.</p>
-        ${r.source !== 'generated' ? '<button onclick="startState.fresh = true; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Generate a fresh starter from the bean details instead</button>' : (startState.fresh ? '<button onclick="startState.fresh = false; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Back to your own profile</button>' : '')}`;
+        ${r.source !== 'generated' ? '<button onclick="startState.fresh = true; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Generate a fresh starter from the bean details instead</button>' : [startState.fresh ? '<button onclick="startState.fresh = false; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Back to your own profile</button>' : '', r.base ? '<button onclick="startState.generic = true; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Use general rules instead of your roasts</button>' : startState.generic ? '<button onclick="startState.generic = false; renderStartProfile()" class="text-[11px] underline text-espresso-700/80 dark:text-parchment-300/80">Build from your best roast instead</button>' : ''].filter(Boolean).join(' ')}`;
     }
     function useStartProfile(download) {
       const g = state.savedGreens.find(x => x.id === startState.greenId);
@@ -8562,7 +8603,7 @@
           roastLevel: startState.target.level, coachTarget: startState.target.id,
           charge: `${charge}g`, greenG: charge, dropG: +(charge * (1 - startState.target.loss / 100)).toFixed(1),
           fcSec: r.fcSec, dropSec: r.dropSec,
-          desc: `Starting profile for ${g.name}, aiming for ${startState.target.name}.`,
+          desc: `Starting profile for ${g.name}, aiming for ${startState.target.name}${r.base ? `, built from ${r.base.name}` : ''}.`,
           techNotes: r.reasons.join(' ').slice(0, 800)
         });
         touchItem('preset', preset);
